@@ -1,0 +1,57 @@
+# Requirements language
+
+A small language for writing requirements that people and agents read the
+same way, with tools that check them, reconcile them and compile them into
+acceptance tests. Version 0.1, a private draft.
+
+Every tool here uses fixed rules. No AI model takes part in checking,
+reconciling or compiling, so the same input always gives the same result.
+
+## What's here
+
+| Folder | Tool | What it does |
+|---|---|---|
+| `notation/` | `reqcheck.py` | Checks a requirement set written in the notation against 16 fixed rules, and lists every open value as a question |
+| `reconciler/` | `reconcile.py` | Merges several sets into one, turns gaps and clashes into questions, folds in answers, and renders the set as text, notation or a state diagram, with scores |
+| `compiler/` | `reqcompile.py` | Turns a checked set into acceptance tests, with steps for a person or an agent to write, a Given, When and Then feature file and a trace table |
+| `tools/` | `trace_check.py` | Traces requirement IDs to tests in both directions |
+
+Every example system is invented for teaching: no real company, product,
+person or data.
+
+## What you need
+
+Python 3.10 or later. Everything uses the standard library, so there's
+nothing to install. Run commands from this folder.
+
+## The loop in four commands
+
+```
+python notation/reqcheck.py notation/examples/robot.req
+python reconciler/reconcile.py reconciler/examples/safety_workshop.req reconciler/examples/product_workshop.req --answers reconciler/examples/answers.txt --out merged.req
+python compiler/reqcompile.py merged.req --out build
+python tools/trace_check.py merged.req build
+```
+
+1. Write requirements in the notation and check them.
+2. Reconcile several sets and answer the questions until none are left.
+3. Compile the settled set into acceptance tests, which fail until the steps
+   and the system are written.
+4. Trace every requirement to its tests.
+
+Each folder has its own README.
+
+## Tests
+
+```
+python -m unittest discover -s notation/tests
+python -m unittest discover -s reconciler/tests
+python -m unittest discover -s compiler/tests
+```
+
+## License
+
+The code is released under the MIT License: see `LICENSE`.
+
+The notation's specification text isn't in this repository yet. Its license
+will be chosen before it is added.
