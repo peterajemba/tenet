@@ -1,0 +1,132 @@
+# Invented warehouse robot, from practice set 2 and workbook module 8.
+# Every system, person and number here is made up for teaching.
+# This file should give no errors and no warnings, only open values.
+
+Notation: 0.1
+System: Robot, Operator app
+
+Glossary:
+  Robot: one warehouse robot that carries Shelves inside the Zone.
+  Shelf: a storage rack the Robot lifts and carries.
+  Zone: the fenced floor area where Robots work.
+  Gate: the only door into the Zone.
+  Operator: the person who runs the Robots from the Operator app.
+  Operator app: the tablet app that sends commands to Robots.
+  Heartbeat: a signal the Operator app sends to each Robot every second.
+  Stop: come to a full stop and hold position.
+  Emergency stop: the red button on the Operator app and on each Robot.
+  Resume: the command that lets a Stopped Robot move again.
+  Move command: a command from the Operator app to carry a Shelf.
+  Charger: a charging point at the edge of the Zone.
+
+States: Moving, Stopped, Emergency-stopped
+Events: Gate opens, Obstacle within 0.5 m, Heartbeat lost 3 s, Emergency stop pressed, Resume pressed, Power returns, Move command
+
+State table:
+  Moving | Gate opens | Stopped | R12
+  Moving | Obstacle within 0.5 m | Stopped | R5a
+  Moving | Heartbeat lost 3 s | Stopped | R8
+  Moving | Emergency stop pressed | Emergency-stopped | R16
+  Moving | Resume pressed | Same |
+  Moving | Power returns | n/a | | a Robot can't be Moving while the power is off
+  Moving | Move command | [owner: reject while busy, or queue] |
+  Stopped | Gate opens | Same | R12
+  Stopped | Obstacle within 0.5 m | Same | R5a
+  Stopped | Heartbeat lost 3 s | Same | R8
+  Stopped | Emergency stop pressed | Emergency-stopped | R16
+  Stopped | Resume pressed | Moving | | only if the Gate is closed and the path is clear
+  Stopped | Power returns | Same | R-power
+  Stopped | Move command | Same | | [owner: accept and hold until Resume, or reject]
+  Emergency-stopped | Gate opens | Same | R16
+  Emergency-stopped | Obstacle within 0.5 m | Same | R16
+  Emergency-stopped | Heartbeat lost 3 s | Same | R16
+  Emergency-stopped | Emergency stop pressed | Same | R16
+  Emergency-stopped | Resume pressed | Stopped | R16 | [owner: straight to Moving, or through checks first]
+  Emergency-stopped | Power returns | Same | R-power
+  Emergency-stopped | Move command | Same | R16
+
+ID: R1
+Text: The Robot shall travel at no more than 1.5 metres per second.
+Pattern: Always
+Terms: Robot
+Measures: 1.5 metres per second
+Source: [site safety officer], workshop on [date]
+Why: People may be near the fence line of the Zone.
+Risk: High
+Table: none, the speed limit holds in every state
+Verify: Test: run a Robot at full load and measure its top speed.
+
+ID: R5a
+Text: WHEN an obstacle is within 0.5 metres of the Robot in the
+  direction of travel, the Robot shall Stop.
+Pattern: Event
+Terms: Robot, Stop
+Measures: 0.5 metres (at exactly 0.5 metres: [stop or don't stop])
+Source: [site safety officer]
+Why: Collisions damage Shelves and can hurt people.
+Risk: High
+Verify: Test: obstacle placed at 0.6, 0.5 and 0.4 metres at full speed.
+
+ID: R5b
+Text: WHEN the Robot Stops for an obstacle, the Robot shall sound an alarm
+  within [1] second.
+Pattern: Event
+Terms: Robot, Stop
+Source: [operations lead]
+Risk: Medium
+Verify: Test: alarm sounds within the limit after an obstacle stop.
+
+ID: R8
+Text: IF the Robot has not received a Heartbeat for 3 seconds, THEN the
+  Robot shall Stop.
+Pattern: Unwanted
+Terms: Robot, Heartbeat, Stop
+Source: [site safety officer]
+Why: A Robot that can't hear the Operator app must not keep moving.
+Risk: High
+Verify: Test: stop the Heartbeat of the Operator app during a run.
+
+ID: R12
+Text: WHEN the Gate is opened, every Robot in the Zone shall Stop.
+Pattern: Event
+Terms: Gate, Robot, Zone, Stop
+Source: [site safety officer]
+Why: People enter the Zone only through the Gate.
+Risk: High
+Verify: Test: open the Gate during a run; every Robot Stops.
+
+ID: R16
+Text: WHILE an Emergency stop is in effect, the Robot shall accept no
+  command except Resume from the Operator app.
+Pattern: State
+Terms: Emergency stop, Robot, Resume, Operator app
+Source: [site safety officer]
+Why: Only the Operator decides when work can start again.
+Risk: High
+Verify: Test: send a Move command during an Emergency stop.
+
+ID: R-power
+Text: WHEN power returns after a power cut, the Robot shall remain
+  Stopped until the Operator presses Resume.
+Pattern: Event
+Terms: Robot, Stop, Operator, Resume
+Source: [site safety officer]
+Why: A Robot must not start moving by itself.
+Risk: High
+Verify: Test: cut and restore power during a run.
+
+ID: R20
+Text: WHEN the battery level of a Robot falls below 20 percent, the Robot
+  shall finish the current Shelf move and then go to the nearest Charger.
+Pattern: Event
+Terms: Robot, Shelf, Charger
+Source: [operations lead]
+Risk: Medium
+Verify: Test: drain a test battery to 19 percent during a Shelf move.
+
+ID: R30
+Text: The Operator app shall show the battery level of each Robot as a
+  percentage.
+Pattern: Always
+Terms: Operator app, Robot
+Risk: Low

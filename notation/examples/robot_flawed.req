@@ -1,0 +1,64 @@
+# Invented warehouse robot with planted mistakes, one or more for each rule.
+# Run the checker on it, then compare with notation/examples/robot.req.
+# Every system, person and number here is made up for teaching.
+
+Notation: 0.1
+System: Robot
+
+Glossary:
+  Robot: one warehouse robot.
+  Shelf: a storage rack the Robot carries.
+  Gate: the only door into the work area.
+  Stop: come to a full stop and hold position.
+
+States: Moving, Stopped, Emergency-stopped
+Events: Gate opens, Resume pressed
+
+State table:
+  Moving | Gate opens | Parked | R12
+  Moving | Resume pressed | Same |
+  Stopped | Gate opens | Same | R12
+  Emergency-stopped | Gate opens | Same |
+  Emergency-stopped | Resume pressed | Same |
+
+ID: R5
+Text: WHEN an obstacle is close to the Robot, it shall Stop and the Robot
+  shall sound an alarm quickly.
+Pattern: Event
+Source: [owner]
+Why: Collisions hurt people.
+Risk: High
+Verify: Test: obstacle in front of a moving Robot.
+
+ID: R12
+Text: WHEN the Gate is opened, the Robot shall Stop.
+Pattern: Event
+Source: [site safety officer]
+Why: People enter only through the Gate.
+Risk: High
+Verify: Test: open the Gate during a run.
+
+ID: R40
+Text: IF the Safety PLC fails, the Robot shall Stop.
+Pattern: Unwanted
+Source: [owner]
+Why: Without the safety controller nothing watches the Gate.
+Risk: High
+Verify: Test: unplug the safety controller.
+
+ID: R41
+Text: The Robot shall rest for 30 after each Shelf move.
+Pattern: Event
+Source: [operations lead]
+Risk: Medium
+
+ID: R41
+Text: when the Robot is idle, the Robot shall park.
+Pattern: Event
+Terms: Forklift
+Risk: Low
+
+ID: R43
+Text: Robots should move shelves smoothly.
+Pattern: Always
+Risk: Severe
