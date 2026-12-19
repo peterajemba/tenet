@@ -1,13 +1,13 @@
-# The workbook notation and its rule checker
+# The requirements notation and its rule checker
 
-A requirement set written in the workbook notation is a plain text
+A requirement set written in the requirements notation is a plain text
 file, usually ending in `.req`. `reqcheck.py` reads it and reports what a
 program can check with fixed rules. It uses no AI model, so the same file
 always gets the same findings.
 
-The full rules are in the open spec, "Requirements notation: open spec,
-version 0.1", a private draft that will be added to this repository once its
-license is chosen. This folder is the reference checker for that version.
+The full rules are in `SPEC.md`, "Requirements notation, version 0.1",
+licensed under CC BY 4.0. This folder holds the reference checker for that
+version.
 
 ## Run it
 

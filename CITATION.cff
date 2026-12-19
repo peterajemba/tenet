@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this notation or its tools, please cite it as below."
+title: "Requirements notation and reference tools"
+version: "0.1"
+authors:
+  - family-names: "Ajemba"
+    given-names: "Peter"
+repository-code: "https://github.com/peterajemba/requirements-language"
+keywords:
+  - requirements engineering
+  - EARS
+  - acceptance tests
+  - AI agents
+license: MIT
+abstract: >-
+  A notation for writing requirements that people and agents read the same
+  way, with a fixed-rule checker, a reconciler and a compiler to acceptance
+  tests. The specification text is licensed under CC BY 4.0
+  (LICENSE-SPEC.md); the code under the MIT License (LICENSE).

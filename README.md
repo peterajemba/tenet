@@ -11,7 +11,7 @@ reconciling or compiling, so the same input always gives the same result.
 
 | Folder | Tool | What it does |
 |---|---|---|
-| `notation/` | `reqcheck.py` | Checks a requirement set written in the notation against 16 fixed rules, and lists every open value as a question |
+| `notation/` | `SPEC.md`, `reqcheck.py` | The notation's specification, and a checker that applies it: checks a requirement set written in the notation against 16 fixed rules, and lists every open value as a question |
 | `reconciler/` | `reconcile.py` | Merges several sets into one, turns gaps and clashes into questions, folds in answers, and renders the set as text, notation or a state diagram, with scores |
 | `compiler/` | `reqcompile.py` | Turns a checked set into acceptance tests, with steps for a person or an agent to write, a Given, When and Then feature file and a trace table |
 | `tools/` | `trace_check.py` | Traces requirement IDs to tests in both directions |
@@ -53,5 +53,13 @@ python -m unittest discover -s compiler/tests
 
 The code is released under the MIT License: see `LICENSE`.
 
-The notation's specification text isn't in this repository yet. Its license
-will be chosen before it is added.
+The notation's specification, `notation/SPEC.md`, is licensed under Creative
+Commons Attribution 4.0 (CC BY 4.0): see `LICENSE-SPEC.md`. You may share and
+adapt it, including commercially, as long as you credit it.
+
+## How to credit
+
+> Requirements notation, version 0.1, by Peter Ajemba, licensed under CC BY 4.0.
+
+`CITATION.cff` gives the same credit in a form GitHub and reference managers
+read.
