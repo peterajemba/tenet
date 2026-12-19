@@ -12,7 +12,7 @@ This specification is licensed under the [Creative Commons Attribution 4.0 Inter
 
 When you use, quote or adapt this spec, credit it like this:
 
-> Tenet, version 0.1, by Peter Ajemba, licensed under CC BY 4.0.
+> Tenet Spec, version 0.1, by Peter Ajemba, licensed under CC BY 4.0.
 
 Link to the source repository where you can. If you change the rules, say that your version is adapted from version 0.1 and what you changed, so readers don't take your rules for the original. A tool that implements the notation can say which version it reads. `CITATION.cff` at the top of the repository gives the same credit in a form that GitHub and reference managers read.
 

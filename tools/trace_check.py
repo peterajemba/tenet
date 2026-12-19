@@ -2,7 +2,7 @@
 
 Usage, from the repository root:
 
-    python tools/trace_check.py REQUIREMENTS_FILE TESTS_DIR [--run]
+    python tools/trace_check.py REQUIREMENTS_FILE TESTS_DIR [--run] [--strict] [--strict-orphans]
 
 REQUIREMENTS_FILE is a Markdown file. Each requirement starts a line with its
 ID, written as "R8:", "- R8:", "| R8 |" or "ID: R8". IDs are a capital R and
@@ -18,6 +18,12 @@ The report lists:
 - each requirement with its tests,
 - requirements with no test (not verified),
 - tests with no requirement (behavior nobody asked for, or a missing requirement).
+
+Exit codes, for use in a build or CI run:
+- 0 by default, whatever the report says.
+- With --strict: 1 if a requirement has no test, a test names an ID that isn't
+  in the requirement file, or (with --run) a test fails.
+- With --strict-orphans as well: 1 also if a test serves no requirement.
 
 It can't tell whether a test checks all of a requirement, such as its numbers.
 That part of the audit is yours.
@@ -108,6 +114,16 @@ def main(argv):
     print("Tests with no requirement:", ", ".join(orphans) or "none")
     if unknown:
         print("Tests name IDs that aren't in the requirement file:", ", ".join(unknown))
+    failed = [t for t, s in status.items() if s == "FAIL"]
+    if status:
+        print("Failing tests:", ", ".join(failed) or "none")
+
+    if "--strict" in argv or "--strict-orphans" in argv:
+        problems = bool(untested or unknown or failed)
+        if "--strict-orphans" in argv:
+            problems = problems or bool(orphans)
+        print("\nStrict check:", "FAILED" if problems else "passed")
+        return 1 if problems else 0
     return 0
 
 
