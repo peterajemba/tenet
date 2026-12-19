@@ -1,8 +1,8 @@
-"""Compile a requirement set in the workbook notation into acceptance tests.
+"""Compile a requirement set in Tenet into acceptance tests.
 
 Usage, from the repository root:
 
-    python compiler/reqcompile.py SET.req --out DIR [--force]
+    python compiler/reqcompile.py SET.tenet --out DIR [--force]
 
 This is the compiler's first step. Like a compiler, it checks before it
 builds: if the notation checker finds an error, it stops and lists the

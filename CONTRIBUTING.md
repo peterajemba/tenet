@@ -1,10 +1,10 @@
 # Contributing
 
-Thank you for helping improve the notation and its tools.
+Thank you for helping improve Tenet and its tools.
 
 ## Reporting a problem
 
-Open an issue with the smallest `.req` file that shows it, the command you
+Open an issue with the smallest `.tenet` file that shows it, the command you
 ran, what you expected and what you got.
 
 ## Suggesting a rule

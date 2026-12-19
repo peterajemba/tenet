@@ -1,7 +1,7 @@
 """A tiny invented warehouse robot, for showing the compiler end to end.
 
 It stands in for the code that an engineer or an agent would build from
-gate_robot.req. It is made up for teaching and controls nothing real.
+gate_robot.tenet. It is made up for teaching and controls nothing real.
 """
 
 MAX_SPEED = 1.5            # metres per second (R1)

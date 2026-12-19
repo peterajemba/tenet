@@ -2,7 +2,7 @@
 
 Usage, from the repository root:
 
-    python notation/reqcheck.py FILE.req [--json]
+    python notation/reqcheck.py FILE.tenet [--json]
 
 The notation and every rule below are described in the open spec,
 "Requirements notation: open spec, version 0.1". The rules are fixed: the
@@ -29,7 +29,7 @@ KEYWORD_PATTERN = {"WHEN": "Event", "WHILE": "State", "IF": "Unwanted", "WHERE":
 RISKS = ("Low", "Medium", "High")
 
 REQUIRED_FIELDS = {
-    "Low": ("Text", "Pattern", "Risk"),
+    "Low": ("Text", "Pattern", "Risk", "Verify"),
     "Medium": ("Text", "Pattern", "Risk", "Source", "Verify"),
     "High": ("Text", "Pattern", "Risk", "Source", "Verify", "Why"),
 }
@@ -178,7 +178,7 @@ def parse(text):
             continue
         # header
         rs.header_lines[name] = number
-        if name == "Notation":
+        if name in ("Tenet", "Notation"):
             rs.version = value
             section = None
         elif name == "System":

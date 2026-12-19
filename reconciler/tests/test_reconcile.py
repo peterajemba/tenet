@@ -17,7 +17,7 @@ sys.path.insert(0, RECONCILER)
 import reconcile  # noqa: E402
 import reqcheck  # noqa: E402  (put on the path by reconcile)
 
-HEADER = """Notation: 0.1
+HEADER = """Tenet: 0.1
 System: Robot
 
 Glossary:
@@ -35,7 +35,7 @@ def req(text, rid="R1", risk="Low", extra=""):
 
 
 def run(*texts, answers=None):
-    sets = [(f"set{n}.req", reqcheck.parse(t)) for n, t in enumerate(texts, start=1)]
+    sets = [(f"set{n}.tenet", reqcheck.parse(t)) for n, t in enumerate(texts, start=1)]
     return reconcile.reconcile(sets, answers or {})
 
 
@@ -44,8 +44,8 @@ def keys(result):
 
 
 def example_paths():
-    return [os.path.join(EXAMPLES, "safety_workshop.req"),
-            os.path.join(EXAMPLES, "product_workshop.req")]
+    return [os.path.join(EXAMPLES, "safety_workshop.tenet"),
+            os.path.join(EXAMPLES, "product_workshop.tenet")]
 
 
 class Merging(unittest.TestCase):
@@ -249,7 +249,7 @@ class AskLoop(unittest.TestCase):
 
     def test_command_line_writes_the_merged_file(self):
         with tempfile.TemporaryDirectory() as tmp:
-            out = os.path.join(tmp, "merged.req")
+            out = os.path.join(tmp, "merged.tenet")
             code = reconcile.main(example_paths() + [
                 "--answers", os.path.join(EXAMPLES, "answers.txt"), "--out", out, "--render", "scores"])
             with open(out, encoding="utf-8") as f:

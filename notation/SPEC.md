@@ -1,4 +1,6 @@
-# Requirements notation, version 0.1
+# Tenet, version 0.1
+
+*What must hold, written so it can be checked.*
 
 Copyright (c) 2026 Peter Ajemba.
 
@@ -10,11 +12,14 @@ This specification is licensed under the [Creative Commons Attribution 4.0 Inter
 
 When you use, quote or adapt this spec, credit it like this:
 
-> Requirements notation, version 0.1, by Peter Ajemba, licensed under CC BY 4.0.
+> Tenet, version 0.1, by Peter Ajemba, licensed under CC BY 4.0.
 
 Link to the source repository where you can. If you change the rules, say that your version is adapted from version 0.1 and what you changed, so readers don't take your rules for the original. A tool that implements the notation can say which version it reads. `CITATION.cff` at the top of the repository gives the same credit in a form that GitHub and reference managers read.
 
 ## 1. Purpose and scope
+
+Tenet is an open requirements language. Each requirement written in it is a tenet: one exact behavior, paired with the check that shows it holds.
+
 
 The notation gives each requirement a fixed shape, so that people and agents read it one way and fixed rules can check it.
 
@@ -45,7 +50,7 @@ The five text patterns come from EARS, the Easy Approach to Requirements Syntax,
 An invented warehouse robot, cut down from the example in the repository:
 
 ```text
-Notation: 0.1
+Tenet: 0.1
 System: Robot, Operator app
 
 Glossary:
@@ -77,7 +82,7 @@ Verify: Test: open the Gate during a run; every Robot Stops.
 
 ### 4.1 Lines
 
-- A file is plain UTF-8 text. The usual file name ending is `.req`.
+- A file is plain UTF-8 text. A file name ends in `.tenet`, or `.ten` for short.
 - A line that starts with `#` is a comment. Blank lines are ignored.
 - Every other line that starts at the left edge is `Name: value`.
 - An indented line continues the field above it, or adds an item to the header list above it.
@@ -88,7 +93,7 @@ The header comes before the first requirement.
 
 | Header | Need | What it holds |
 | --- | --- | --- |
-| Notation | Should | The spec version the file follows, such as 0.1 |
+| Tenet | Should | The spec version the file follows, such as 0.1. Checkers also read the older name, `Notation` |
 | System | Must | The systems the set describes, separated by commas. Each counts as a glossary term |
 | Glossary | Must, when the text uses capitalized terms | One indented line per term: `Term: meaning`. A term can be several words |
 | Units | May | Extra units this set uses, separated by commas, such as `crate, crates` |
@@ -107,7 +112,7 @@ A requirement starts at a line `ID: ...` and runs to the next `ID:` line or the 
 | Pattern | Must, at every risk | Always, Event, State, Unwanted, Optional or Complex |
 | Risk | Must, at every risk | Low, Medium or High (section 6) |
 | Source | Must, at Medium and High | Who or what the requirement came from |
-| Verify | Must, at Medium and High | How to show it is met, such as a test |
+| Verify | Must, at every risk | How to show it is met, such as a test or an inspection |
 | Why | Must, at High | The reason the requirement exists |
 | Terms | May | The glossary terms the text uses |
 | Measures | May | The numbers in the text and what happens at each limit |
@@ -164,8 +169,8 @@ Match the precision of a requirement to what a wrong build would cost.
 
 | Risk | Examples | What the requirement needs |
 | --- | --- | --- |
-| Low | Colors, layout, wording on a screen | ID, Text, Pattern, Risk |
-| Medium | Money, personal data, customer trust, losing work | Low’s fields, plus Source and Verify |
+| Low | Colors, layout, wording on a screen | ID, Text, Pattern, Risk, Verify |
+| Medium | Money, personal data, customer trust, losing work | Low’s fields, plus Source |
 | High | Safety, security, anything a regulator checks | Medium’s fields, plus Why, and a row in the state table or `Table: none` with the reason |
 
 For high-risk behavior that depends on state, the state table is the clearest form: it shows, for each state and each event, what happens next.
@@ -206,21 +211,21 @@ Each finding is one line:
 
 ```text
 FILE:LINE: RULE SEVERITY WHERE: MESSAGE
-robot_flawed.req:42: N03 error R40: IF with no THEN.
+robot_flawed.tenet:42: N03 error R40: IF with no THEN.
 ```
 
 The last line counts errors, warnings and open values. A checker should exit with code 1 when there is an error and 0 otherwise, so it can run in a build. With `--json`, the reference checker prints the same findings as a list of objects.
 
 ### 8.2 What the reference checker finds in the flawed example
 
-The repository’s `robot_flawed.req` plants at least one mistake for each rule from N01 to N16. The checker reports 16 errors, 7 warnings and 4 open values on it, including:
+The repository’s `robot_flawed.tenet` plants at least one mistake for each rule from N01 to N16. The checker reports 18 errors, 7 warnings and 4 open values on it, including:
 
 - R5: two “shall”, the word “quickly” and the pronoun “it”
 - R40: IF with no THEN, and “Safety PLC” capitalized but not in the glossary
 - R41: “rest for 30” with no unit, a missing Verify field, and the ID used twice
 - The state table: a next state that isn’t a state, an empty cell, and states with no way out
 
-The clean example, `robot.req`, gets no errors, no warnings and 14 open values.
+The clean example, `robot.tenet`, gets no errors, no warnings and 14 open values.
 
 ## 9. What fixed rules can’t check
 
@@ -228,7 +233,7 @@ A checker can’t tell whether a requirement is necessary, whether it says what 
 
 ## 10. Versions and change
 
-- A file states its version in the `Notation:` header, and a checker states which versions it reads.
+- A file states its version in the `Tenet:` header, and a checker states which versions it reads.
 - A rule’s number is never reused for a different rule.
 - A new rule starts as a warning for at least one version before it can become an error, so existing sets don’t fail without notice.
 - Within a major version, a file that passes stays readable: fields can be added, never removed or renamed.

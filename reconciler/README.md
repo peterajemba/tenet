@@ -1,6 +1,6 @@
 # The reconciler
 
-The reconciler takes a few requirement sets written in the workbook notation,
+The reconciler takes a few requirement sets written in Tenet,
 merges them into one model, asks about the gaps and clashes, folds your
 answers back in, and goes round again until nothing more can be settled. At
 any point it can show the model as notation, as full requirements text, or as
@@ -16,7 +16,7 @@ tell you that the set is right.
 Two invented workshops wrote notes about the same warehouse robot.
 
 ```
-python reconciler/reconcile.py reconciler/examples/safety_workshop.req reconciler/examples/product_workshop.req
+python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet
 ```
 
 That gives 10 questions. Among them: the two notes define "Robot" two ways,
@@ -27,16 +27,16 @@ differently.
 Now fold in the invented owner's answers:
 
 ```
-python reconciler/reconcile.py reconciler/examples/safety_workshop.req reconciler/examples/product_workshop.req --answers reconciler/examples/answers.txt --out merged.req
+python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --out merged.tenet
 ```
 
-No questions are left, the scores are 100, and `merged.req` passes the
+No questions are left, the scores are 100, and `merged.tenet` passes the
 notation checker with no findings.
 
 ## Answer questions as you go
 
 ```
-python reconciler/reconcile.py A.req B.req --answers my_answers.txt --ask
+python reconciler/reconcile.py A.tenet B.tenet --answers my_answers.txt --ask
 ```
 
 It asks each open question, saves your answer in `my_answers.txt`, and goes

@@ -1,7 +1,7 @@
 # Invented warehouse robot: notes from a product workshop.
 # Every system, person and number here is made up for teaching.
 
-Notation: 0.1
+Tenet: 0.1
 System: Robot, Operator app
 
 Glossary:
@@ -44,3 +44,4 @@ ID: R30
 Text: The Operator app shall show the battery level of each Robot.
 Pattern: Always
 Risk: Low
+Verify: Inspection: compare the level shown with each Robot's battery reading.

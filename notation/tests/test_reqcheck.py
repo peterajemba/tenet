@@ -15,7 +15,7 @@ sys.path.insert(0, NOTATION)
 
 import reqcheck  # noqa: E402
 
-HEADER = """Notation: 0.1
+HEADER = """Tenet: 0.1
 System: Robot
 
 Glossary:
@@ -26,7 +26,12 @@ Glossary:
 """
 
 
+LOW_VERIFY = "Verify: Test: open the Gate; every Robot Stops.\n"
+
+
 def req(text, pattern="Event", risk="Low", extra="", rid="R1"):
+    if risk == "Low" and "Verify:" not in extra:
+        extra = LOW_VERIFY + extra
     return f"\nID: {rid}\nText: {text}\nPattern: {pattern}\nRisk: {risk}\n{extra}"
 
 
@@ -44,13 +49,13 @@ class CleanExamples(unittest.TestCase):
         self.assertEqual(rules(req(GOOD)), [])
 
     def test_robot_example_has_only_open_values(self):
-        with open(os.path.join(NOTATION, "examples", "robot.req"), encoding="utf-8") as f:
+        with open(os.path.join(NOTATION, "examples", "robot.tenet"), encoding="utf-8") as f:
             found = reqcheck.check_text(f.read())
         self.assertTrue(found)
         self.assertEqual({x.rule for x in found}, {"N15"})
 
     def test_flawed_example_trips_every_rule_but_n00(self):
-        with open(os.path.join(NOTATION, "examples", "robot_flawed.req"), encoding="utf-8") as f:
+        with open(os.path.join(NOTATION, "examples", "robot_flawed.tenet"), encoding="utf-8") as f:
             found = {x.rule for x in reqcheck.check_text(f.read())}
         expected = {f"N{n:02d}" for n in range(1, 17)}
         self.assertEqual(found, expected)
@@ -127,6 +132,17 @@ class TextRules(unittest.TestCase):
 
 
 class FieldRules(unittest.TestCase):
+
+    def test_n09_low_needs_verify(self):
+        bare = f"\nID: R1\nText: {GOOD}\nPattern: Event\nRisk: Low\n"
+        found = reqcheck.check_text(HEADER + bare)
+        self.assertTrue(any(f.rule == "N09" and "Verify" in f.message for f in found))
+        self.assertNotIn("N09", rules(req(GOOD)))
+
+    def test_old_notation_header_is_still_read(self):
+        old = HEADER.replace("Tenet: 0.1", "Notation: 0.1")
+        self.assertEqual(reqcheck.parse(old + req(GOOD)).version, "0.1")
+        self.assertEqual(reqcheck.check_text(old + req(GOOD)), [])
 
     def test_n09_medium_needs_source_and_verify(self):
         self.assertIn("N09", rules(req(GOOD, risk="Medium")))
@@ -207,12 +223,12 @@ class CommandLine(unittest.TestCase):
                               capture_output=True, text=True)
 
     def test_exit_code_zero_without_errors(self):
-        result = self.run_cli("robot.req")
+        result = self.run_cli("robot.tenet")
         self.assertEqual(result.returncode, 0)
         self.assertIn("0 errors, 0 warnings", result.stdout)
 
     def test_exit_code_one_with_errors(self):
-        self.assertEqual(self.run_cli("robot_flawed.req").returncode, 1)
+        self.assertEqual(self.run_cli("robot_flawed.tenet").returncode, 1)
 
 
 if __name__ == "__main__":

@@ -1,20 +1,20 @@
 # The requirements notation and its rule checker
 
-A requirement set written in the requirements notation is a plain text
-file, usually ending in `.req`. `reqcheck.py` reads it and reports what a
+A requirement set written in Tenet is a plain text
+file, usually ending in `.tenet`. `reqcheck.py` reads it and reports what a
 program can check with fixed rules. It uses no AI model, so the same file
 always gets the same findings.
 
-The full rules are in `SPEC.md`, "Requirements notation, version 0.1",
+The full rules are in `SPEC.md`, "Tenet, version 0.1",
 licensed under CC BY 4.0. This folder holds the reference checker for that
 version.
 
 ## Run it
 
 ```
-python notation/reqcheck.py notation/examples/robot.req
-python notation/reqcheck.py notation/examples/robot_flawed.req
-python notation/reqcheck.py FILE.req --json
+python notation/reqcheck.py notation/examples/robot.tenet
+python notation/reqcheck.py notation/examples/robot_flawed.tenet
+python notation/reqcheck.py FILE.tenet --json
 ```
 
 Each finding is one line: file, line number, rule, severity, requirement, and

@@ -1,11 +1,11 @@
 cff-version: 1.2.0
-message: "If you use this notation or its tools, please cite it as below."
-title: "Requirements notation and reference tools"
+message: "If you use Tenet or its tools, please cite it as below."
+title: "Tenet: a requirements language and reference tools"
 version: "0.1"
 authors:
   - family-names: "Ajemba"
     given-names: "Peter"
-repository-code: "https://github.com/peterajemba/requirements-language"
+repository-code: "https://github.com/peterajemba/tenet"
 keywords:
   - requirements engineering
   - EARS
@@ -13,7 +13,7 @@ keywords:
   - AI agents
 license: MIT
 abstract: >-
-  A notation for writing requirements that people and agents read the same
-  way, with a fixed-rule checker, a reconciler and a compiler to acceptance
+  Tenet: what must hold, written so it can be checked. An open requirements
+  language that people and agents read the same way, with a fixed-rule checker, a reconciler and a compiler to acceptance
   tests. The specification text is licensed under CC BY 4.0
   (LICENSE-SPEC.md); the code under the MIT License (LICENSE).

@@ -1,6 +1,6 @@
 # The compiler, first step: requirements to tests
 
-`reqcompile.py` turns a requirement set in the workbook notation into
+`reqcompile.py` turns a requirement set in Tenet into
 acceptance tests, before any code exists. It is the first step of the
 compiler. Turning the tests into working code is a later step.
 
@@ -10,7 +10,7 @@ error, it stops and lists the errors. `--force` builds anyway.
 ## Try it
 
 ```
-python compiler/reqcompile.py compiler/examples/gate_robot.req --out my_build
+python compiler/reqcompile.py compiler/examples/gate_robot.tenet --out my_build
 python -m unittest discover -s my_build
 ```
 
@@ -23,7 +23,7 @@ steps against `robot_sim.py`, a tiny invented robot. There, all 11 tests pass:
 
 ```
 python -m unittest discover -s compiler/examples/build
-python tools/trace_check.py compiler/examples/gate_robot.req compiler/examples/build --run
+python tools/trace_check.py compiler/examples/gate_robot.tenet compiler/examples/build --run
 ```
 
 ## What it writes
@@ -51,8 +51,8 @@ python tools/trace_check.py compiler/examples/gate_robot.req compiler/examples/b
 ## From the reconciler to tests
 
 ```
-python reconciler/reconcile.py A.req B.req --answers answers.txt --out merged.req
-python compiler/reqcompile.py merged.req --out build
+python reconciler/reconcile.py A.tenet B.tenet --answers answers.txt --out merged.tenet
+python compiler/reqcompile.py merged.tenet --out build
 ```
 
 ## Tests
