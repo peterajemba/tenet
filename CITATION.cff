@@ -5,7 +5,7 @@ version: "0.1"
 authors:
   - family-names: "Ajemba"
     given-names: "Peter"
-repository-code: "https://github.com/peterajemba/requirements-language"
+repository-code: "https://github.com/peterajemba/tenet"
 keywords:
   - requirements engineering
   - EARS
