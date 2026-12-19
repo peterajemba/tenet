@@ -1,0 +1,46 @@
+# Invented warehouse robot: notes from a product workshop.
+# Every system, person and number here is made up for teaching.
+
+Notation: 0.1
+System: Robot, Operator app
+
+Glossary:
+  Robot: one warehouse robot.
+  Shelf: a storage rack the Robot lifts and carries.
+  Zone: the fenced floor area where Robots work.
+  Gate: the only door into the Zone, with a switch that reports when it opens.
+  Operator app: the tablet app that sends commands to Robots.
+  Stop: come to a full stop and hold position.
+
+States: Moving, Stopped
+Events: Gate opens, Resume pressed
+
+State table:
+  Moving | Gate opens | [owner: finish the Shelf move first?] |
+  Moving | Resume pressed | Same |
+  Stopped | Gate opens | Same |
+  Stopped | Resume pressed | Moving | | only if the Gate is closed
+
+ID: R4
+Text: WHEN the Gate is opened, the Robot shall finish the current Shelf move.
+Pattern: Event
+Source: Product workshop
+Risk: Medium
+Verify: Test: open the Gate halfway through a Shelf move.
+
+ID: R12
+Text: WHEN the Gate is opened, every Robot in the Zone shall Stop.
+Pattern: Event
+Risk: High
+
+ID: R20
+Text: when the battery level falls below 20, the Robot shall go to the
+  nearest Charger.
+Pattern: State
+Source: Product workshop
+Risk: Medium
+
+ID: R30
+Text: The Operator app shall show the battery level of each Robot.
+Pattern: Always
+Risk: Low

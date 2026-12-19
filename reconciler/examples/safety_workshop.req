@@ -1,0 +1,48 @@
+# Invented warehouse robot: notes from a safety workshop.
+# Every system, person and number here is made up for teaching.
+
+Notation: 0.1
+System: Robot
+
+Glossary:
+  Robot: one warehouse robot that carries Shelves inside the Zone.
+  Shelf: a storage rack the Robot lifts and carries.
+  Zone: the fenced floor area where Robots work.
+  Gate: the only door into the Zone, with a switch that reports when it opens.
+  Heartbeat: a signal the Operator app sends to each Robot every second.
+  Stop: come to a full stop and hold position.
+
+States: Moving, Stopped
+Events: Gate opens, Heartbeat lost 3 s, Power returns
+
+State table:
+  Moving | Gate opens | Stopped | R12
+  Moving | Heartbeat lost 3 s | Stopped | R8
+  Moving | Power returns | n/a | | a Robot can't be Moving while the power is off
+  Stopped | Gate opens | Same | R12
+  Stopped | Heartbeat lost 3 s | Same | R8
+
+ID: R12
+Text: WHEN the Gate is opened, every Robot in the Zone shall Stop.
+Pattern: Event
+Source: Safety workshop
+Why: People enter the Zone only through the Gate.
+Risk: High
+Verify: Test: open the Gate during a run; every Robot Stops.
+
+ID: R8
+Text: IF the Robot has not received a Heartbeat for 3 seconds, THEN the
+  Robot shall Stop.
+Pattern: Unwanted
+Source: Safety workshop
+Why: A Robot that can't hear the Operator app must not keep moving.
+Risk: High
+Verify: Test: stop the Heartbeat during a run.
+
+ID: R5
+Text: WHEN an obstacle is close to the Robot, it shall Stop quickly.
+Pattern: Event
+Source: Safety workshop
+Why: Collisions damage Shelves and can hurt people.
+Risk: High
+Verify: Test: place an obstacle in front of a Robot at full speed.

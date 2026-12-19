@@ -1,0 +1,97 @@
+# The reconciler
+
+The reconciler takes a few requirement sets written in the workbook notation,
+merges them into one model, asks about the gaps and clashes, folds your
+answers back in, and goes round again until nothing more can be settled. At
+any point it can show the model as notation, as full requirements text, or as
+a state diagram, with scores.
+
+It uses fixed rules only, built on the notation checker in `notation/`. No AI
+model takes part, so the same files and answers always give the same result.
+It tells you that a set is well formed and where it needs the owner. It can't
+tell you that the set is right.
+
+## Try the example
+
+Two invented workshops wrote notes about the same warehouse robot.
+
+```
+python reconciler/reconcile.py reconciler/examples/safety_workshop.req reconciler/examples/product_workshop.req
+```
+
+That gives 10 questions. Among them: the two notes define "Robot" two ways,
+disagree about what a moving robot does when the gate opens, and have R4
+("finish the current Shelf move") and R12 ("Stop") answering the same trigger
+differently.
+
+Now fold in the invented owner's answers:
+
+```
+python reconciler/reconcile.py reconciler/examples/safety_workshop.req reconciler/examples/product_workshop.req --answers reconciler/examples/answers.txt --out merged.req
+```
+
+No questions are left, the scores are 100, and `merged.req` passes the
+notation checker with no findings.
+
+## Answer questions as you go
+
+```
+python reconciler/reconcile.py A.req B.req --answers my_answers.txt --ask
+```
+
+It asks each open question, saves your answer in `my_answers.txt`, and goes
+round again, because one answer can change the other questions. Press Enter to
+skip a question. Each line of the answers file is `KEY = answer`; you can edit
+it by hand and run again.
+
+## Renders
+
+| `--render` | Shows |
+|---|---|
+| `report` (default) | Scores, changes made, open questions, unused answers |
+| `questions` | Open questions only |
+| `notation` | The merged set in the notation |
+| `text` | Full requirements text in Markdown, grouped by risk, with the state table |
+| `diagram` | A Mermaid state diagram of the state table |
+| `scores` | The three scores and the count of open questions |
+
+## What it asks about
+
+| Key | When |
+|---|---|
+| `glossary:TERM` | Two sets give a term different meanings |
+| `same-id:ID:N` | Two sets give one ID different texts |
+| `duplicate:A+B` | Two IDs have the same text |
+| `cell-conflict:STATE|EVENT` | Two sets fill one state table cell differently |
+| `overlap:A+B` | Two requirements answer the same trigger differently |
+| `field:ID:FIELD` | A field the risk level needs is missing |
+| `table:ID` | A high-risk requirement is in no state table row |
+| `define:TERM` | A capitalized term isn't in the glossary |
+| `unit:ID:NUMBER` | A number has no unit |
+| `wording:ID:WORD` | A vague word or a pronoun |
+| `split:ID` | More than one "shall" |
+| `text:ID` | Text that fits no pattern |
+| `cell:STATE|EVENT` | An empty state table cell |
+| `way-out:STATE` | No event leads out of a state |
+| `open:...` | A value in square brackets |
+
+Two fixes need no owner and are made for you: a keyword written in lower case
+is put in capitals, and the Pattern field is set to match the keywords.
+
+## Scores
+
+- **Well formed:** the share of requirements with no form error (one "shall",
+  a pattern, IF with THEN, glossary terms, units, unique IDs).
+- **Complete:** the share of needed items that are filled and settled: the
+  fields each risk level needs, the state table cells, and the glossary
+  entries the text uses.
+- **Testable:** the share of requirements with a way to verify them (Low risk
+  needs none) and no vague words, pronouns or numbers without units.
+
+All three measure form, not truth.
+
+## Tests
+
+```
+python -m unittest discover -s reconciler/tests -v
+```
