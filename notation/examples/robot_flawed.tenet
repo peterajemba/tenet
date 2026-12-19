@@ -1,8 +1,8 @@
 # Invented warehouse robot with planted mistakes, one or more for each rule.
-# Run the checker on it, then compare with notation/examples/robot.req.
+# Run the checker on it, then compare with notation/examples/robot.tenet.
 # Every system, person and number here is made up for teaching.
 
-Notation: 0.1
+Tenet: 0.1
 System: Robot
 
 Glossary:

@@ -1,4 +1,4 @@
-"""Steps for the tests compiled from gate_robot.req.
+"""Steps for the tests compiled from gate_robot.tenet.
 
 This file is yours: write each step so it acts on, or checks, the system.
 The compiler adds stubs for new steps and never changes a step that
@@ -7,7 +7,7 @@ is already here.
 In this example the steps are written against robot_sim.py, the invented
 robot in compiler/examples, the way a team would write them by hand.
 """
-# Compiled by reqcompile 0.1 from gate_robot.req (notation 0.1, source sha256 8d98a0f81328db6e).
+# Compiled by reqcompile 0.1 from gate_robot.tenet (notation 0.1, source sha256 8d98a0f81328db6e).
 import os
 import sys
 

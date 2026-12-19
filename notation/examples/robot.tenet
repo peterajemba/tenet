@@ -2,7 +2,7 @@
 # Every system, person and number here is made up for teaching.
 # This file should give no errors and no warnings, only open values.
 
-Notation: 0.1
+Tenet: 0.1
 System: Robot, Operator app
 
 Glossary:
@@ -130,3 +130,4 @@ Text: The Operator app shall show the battery level of each Robot as a
 Pattern: Always
 Terms: Operator app, Robot
 Risk: Low
+Verify: Inspection: compare the level shown for each Robot with the Robot's battery reading.

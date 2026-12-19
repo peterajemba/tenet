@@ -1,9 +1,9 @@
-"""Reconcile requirement sets written in the workbook notation.
+"""Reconcile requirement sets written in Tenet.
 
 Usage, from the repository root:
 
-    python reconciler/reconcile.py FILE.req [FILE.req ...]
-        [--answers ANSWERS.txt] [--ask] [--out MERGED.req]
+    python reconciler/reconcile.py FILE.tenet [FILE.tenet ...]
+        [--answers ANSWERS.txt] [--ask] [--out MERGED.tenet]
         [--render report|questions|notation|text|diagram|scores]
 
 The reconciler:
@@ -600,7 +600,7 @@ def scores(result):
     testable = 0
     for r in reqs:
         rules = by_req.get(r.id, set())
-        has_check = r.get("Risk") == "Low" or (r.get("Verify") and "[" not in r.get("Verify"))
+        has_check = bool(r.get("Verify")) and "[" not in r.get("Verify")
         if has_check and not (rules & {"N05", "N06", "N08"}):
             testable += 1
 
@@ -612,7 +612,7 @@ def scores(result):
 # ---------------------------------------------------------------- renders
 
 def render_notation(model):
-    out = [f"Notation: {reqcheck.NOTATION_VERSION}", f"System: {', '.join(model.systems)}", ""]
+    out = [f"Tenet: {reqcheck.NOTATION_VERSION}", f"System: {', '.join(model.systems)}", ""]
     if model.glossary:
         out.append("Glossary:")
         out += [f"  {t}: {m}" for t, m in model.glossary.items()]

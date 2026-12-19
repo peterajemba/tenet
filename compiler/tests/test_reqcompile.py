@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 COMPILER = os.path.dirname(HERE)
 ROOT = os.path.dirname(COMPILER)
 EXAMPLES = os.path.join(COMPILER, "examples")
-GATE = os.path.join(EXAMPLES, "gate_robot.req")
+GATE = os.path.join(EXAMPLES, "gate_robot.tenet")
 sys.path.insert(0, COMPILER)
 
 import reqcompile  # noqa: E402
@@ -102,7 +102,7 @@ class Compiling(unittest.TestCase):
         self.assertIn("- test_table_moving_resume_pressed", self.build.trace_md())
 
     def test_open_values_compile_to_failing_tests(self):
-        robot = os.path.join(ROOT, "notation", "examples", "robot.req")
+        robot = os.path.join(ROOT, "notation", "examples", "robot.tenet")
         code = reqcompile.compile_text(read(robot), robot).tests_py()
         self.assertIn("Not settled: [1] in Text", code)
         self.assertIn("Not settled: [stop or don't stop] in Measures", code)
@@ -133,7 +133,7 @@ class Writing(unittest.TestCase):
         self.assertEqual(after, twice)
 
     def test_refuses_a_set_with_errors_unless_forced(self):
-        flawed = os.path.join(ROOT, "notation", "examples", "robot_flawed.req")
+        flawed = os.path.join(ROOT, "notation", "examples", "robot_flawed.tenet")
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "build")
             with redirect_stdout(io.StringIO()) as printed:

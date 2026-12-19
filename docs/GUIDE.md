@@ -1,4 +1,6 @@
-# Getting started with the requirements notation
+# Getting started with Tenet
+
+*What must hold, written so it can be checked.*
 
 Copyright (c) 2026 Peter Ajemba. Licensed under CC BY 4.0, like the spec:
 see `LICENSE-SPEC.md`.
@@ -7,10 +9,10 @@ This guide takes about 15 minutes. You'll write three requirements for an
 invented smart door lock, check them, and turn them into acceptance tests.
 The full rules are in `notation/SPEC.md`.
 
-## Why a notation
+## Why Tenet
 
 A person reading a vague requirement fills the gaps with what they think you
-meant. An agent fills them too, faster and with more confidence. The notation
+meant. An agent fills them too, faster and with more confidence. Tenet
 gives each requirement a fixed shape, so people and agents read it the same
 way and a program with fixed rules can check it. No AI model takes part in
 the checks, so the same file always gets the same findings.
@@ -24,7 +26,7 @@ The lock should open quickly when it gets the right code.
 Put it in a file with a header, then check it:
 
 ```text
-Notation: 0.1
+Tenet: 0.1
 System: Lock
 
 Glossary:
@@ -38,15 +40,15 @@ Risk: Medium
 ```
 
 ```
-python notation/reqcheck.py draft.req
+python notation/reqcheck.py draft.tenet
 ```
 
 ```text
-draft.req:8: N09 error R2: missing Source, Verify (needed at risk Medium).
-draft.req:9: N01 error R2: 0 'shall' found; state the response with 'shall'.
-draft.req:9: N05 warning R2: 'quickly' can't be tested; give a number or a definition.
-draft.req:9: N06 warning R2: pronoun 'it'; name the thing again.
-draft.req:10: N04 warning R2: Pattern says Event but the text reads as Always.
+draft.tenet:8: N09 error R2: missing Source, Verify (needed at risk Medium).
+draft.tenet:9: N01 error R2: 0 'shall' found; state the response with 'shall'.
+draft.tenet:9: N05 warning R2: 'quickly' can't be tested; give a number or a definition.
+draft.tenet:9: N06 warning R2: pronoun 'it'; name the thing again.
+draft.tenet:10: N04 warning R2: Pattern says Event but the text reads as Always.
 2 errors, 3 warnings, 0 open values
 ```
 
@@ -72,16 +74,18 @@ Verify: Test: enter a correct Code; the Lock unlocks within 1 second.
 - **A number with a unit** replaces "quickly".
 - **[Brackets]** mark a value nobody has settled yet. The checker lists each
   one as a question for the owner, so open decisions can't hide.
-- **Risk** sets which fields you need. Low needs ID, Text, Pattern and Risk.
-  Medium adds Source and Verify. High adds Why, and a state table row or a
+- **Verify** names the check that shows the requirement holds. Every tenet
+  needs one, whatever its risk.
+- **Risk** sets which other fields you need. Low needs ID, Text, Pattern,
+  Risk and Verify. Medium adds Source. High adds Why, and a state table row or a
   reason it needs none.
 
 ## 3. Check a whole set
 
-`docs/examples/first_set.req` holds three requirements at three risk levels:
+`docs/examples/first_set.tenet` holds three requirements at three risk levels:
 
 ```
-python notation/reqcheck.py docs/examples/first_set.req
+python notation/reqcheck.py docs/examples/first_set.tenet
 ```
 
 ```text
@@ -99,8 +103,8 @@ their sets, turns clashes and gaps into questions, and folds your answers back
 in:
 
 ```
-python reconciler/reconcile.py reconciler/examples/safety_workshop.req reconciler/examples/product_workshop.req --render questions
-python reconciler/reconcile.py reconciler/examples/safety_workshop.req reconciler/examples/product_workshop.req --answers reconciler/examples/answers.txt --out merged.req
+python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --render questions
+python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --out merged.tenet
 ```
 
 It can also render a set as plain text or as a state diagram.
@@ -108,7 +112,7 @@ It can also render a set as plain text or as a state diagram.
 ## 5. Turn requirements into tests
 
 ```
-python compiler/reqcompile.py docs/examples/first_set.req --out build
+python compiler/reqcompile.py docs/examples/first_set.tenet --out build
 ```
 
 The compiler writes one acceptance test per requirement, a steps file for a
@@ -119,6 +123,6 @@ purpose until someone settles the value.
 ## Where to go next
 
 - `notation/SPEC.md`: every rule, field and pattern.
-- `notation/examples/robot.req` and `robot_flawed.req`: a larger set, and one
+- `notation/examples/robot.tenet` and `robot_flawed.tenet`: a larger set, and one
   that breaks every rule.
 - `CONTRIBUTING.md`: how to suggest a rule or report a problem.

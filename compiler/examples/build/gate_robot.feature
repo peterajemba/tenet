@@ -1,5 +1,5 @@
-Feature: gate_robot.req
-  Compiled by reqcompile 0.1 from gate_robot.req (notation 0.1, source sha256 8d98a0f81328db6e).
+Feature: gate_robot.tenet
+  Compiled by reqcompile 0.1 from gate_robot.tenet (notation 0.1, source sha256 453e5a6977bb9847).
 
   @R1 @High
   Scenario: R1 The Robot shall travel at no more than 1.5 metres per second.

@@ -1,5 +1,5 @@
 # An invented smart door lock, for the getting-started guide.
-Notation: 0.1
+Tenet: 0.1
 System: Lock, Phone app
 
 Glossary:
@@ -13,6 +13,7 @@ ID: R1
 Text: The Phone app shall show the Lock's battery level as a percentage.
 Pattern: Always
 Risk: Low
+Verify: Inspection: compare the level shown with the Lock's battery reading.
 
 ID: R2
 Text: WHEN a correct Code is entered, the Lock shall unlock within [1] second.
