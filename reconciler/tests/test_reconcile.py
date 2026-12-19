@@ -1,0 +1,263 @@
+"""Tests for the reconciler.
+
+Run from the repository root:
+
+    python -m unittest discover -s reconciler/tests -v
+"""
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RECONCILER = os.path.dirname(HERE)
+EXAMPLES = os.path.join(RECONCILER, "examples")
+sys.path.insert(0, RECONCILER)
+
+import reconcile  # noqa: E402
+import reqcheck  # noqa: E402  (put on the path by reconcile)
+
+HEADER = """Notation: 0.1
+System: Robot
+
+Glossary:
+  Robot: one warehouse robot.
+  Gate: the only door into the Zone.
+  Zone: the fenced work area.
+  Stop: come to a full stop and hold position.
+"""
+
+GOOD = "WHEN the Gate is opened, every Robot in the Zone shall Stop."
+
+
+def req(text, rid="R1", risk="Low", extra=""):
+    return f"\nID: {rid}\nText: {text}\nPattern: Event\nRisk: {risk}\n{extra}"
+
+
+def run(*texts, answers=None):
+    sets = [(f"set{n}.req", reqcheck.parse(t)) for n, t in enumerate(texts, start=1)]
+    return reconcile.reconcile(sets, answers or {})
+
+
+def keys(result):
+    return [q.key for q in result.questions]
+
+
+def example_paths():
+    return [os.path.join(EXAMPLES, "safety_workshop.req"),
+            os.path.join(EXAMPLES, "product_workshop.req")]
+
+
+class Merging(unittest.TestCase):
+
+    def test_two_small_sets_merge_into_one_model(self):
+        result = run(HEADER + req(GOOD, "R1"), HEADER + req(GOOD.replace("every", "each"), "R2"))
+        self.assertEqual([r.id for r in result.model.requirements], ["R1", "R2"])
+
+    def test_glossary_conflict_becomes_a_question(self):
+        other = HEADER.replace("one warehouse robot.", "a robot that carries Shelves.")
+        result = run(HEADER + req(GOOD), other)
+        self.assertIn("glossary:Robot", keys(result))
+
+    def test_glossary_conflict_answered_by_number_or_text(self):
+        other = HEADER.replace("one warehouse robot.", "a robot that carries Shelves.")
+        by_number = run(HEADER + req(GOOD), other, answers={"glossary:Robot": "2"})
+        self.assertEqual(by_number.model.glossary["Robot"], "a robot that carries Shelves.")
+        by_text = run(HEADER + req(GOOD), other, answers={"glossary:Robot": "a new meaning."})
+        self.assertEqual(by_text.model.glossary["Robot"], "a new meaning.")
+
+    def test_same_id_two_texts_keeps_both_until_answered(self):
+        result = run(HEADER + req(GOOD), HEADER + req("The Robot shall carry one Gate key."))
+        self.assertIn("same-id:R1:2", keys(result))
+        self.assertEqual([r.id for r in result.model.requirements], ["R1", "R1-2"])
+
+    def test_same_id_answer_second(self):
+        result = run(HEADER + req(GOOD), HEADER + req("The Robot shall carry one Gate key."),
+                     answers={"same-id:R1:2": "second"})
+        self.assertEqual([r.get("Text") for r in result.model.requirements],
+                         ["The Robot shall carry one Gate key."])
+
+    def test_same_id_same_text_fills_missing_fields(self):
+        result = run(HEADER + req(GOOD), HEADER + req(GOOD, extra="Source: workshop\n"))
+        self.assertEqual(result.model.requirements[0].get("Source"), "workshop")
+        self.assertNotIn("same-id:R1:2", keys(result))
+
+    def test_duplicate_text_under_two_ids(self):
+        result = run(HEADER + req(GOOD, "R1") + req(GOOD, "R2"))
+        self.assertIn("duplicate:R1+R2", keys(result))
+        kept = run(HEADER + req(GOOD, "R1") + req(GOOD, "R2"), answers={"duplicate:R1+R2": "R2"})
+        self.assertEqual([r.id for r in kept.model.requirements], ["R2"])
+
+    def test_state_table_cell_conflict(self):
+        table = "States: Moving, Stopped\nEvents: Gate opens\n\nState table:\n  Moving | Gate opens | Stopped |\n  Stopped | Gate opens | Same |\n"
+        other = table.replace("Moving | Gate opens | Stopped", "Moving | Gate opens | Same")
+        result = run(HEADER + table + req(GOOD), HEADER + other)
+        self.assertIn("cell-conflict:Moving|Gate opens", keys(result))
+        settled = run(HEADER + table + req(GOOD), HEADER + other,
+                      answers={"cell-conflict:Moving|Gate opens": "1"})
+        row = [r for r in settled.model.table if r.state == "Moving"][0]
+        self.assertEqual(row.next, "Stopped")
+
+
+class Questions(unittest.TestCase):
+
+    def test_overlap_same_trigger_different_response(self):
+        other = "WHEN the Gate is opened, the Robot shall finish the current move."
+        result = run(HEADER + req(GOOD, "R1") + req(other, "R2"))
+        self.assertIn("overlap:R1+R2", keys(result))
+
+    def test_overlap_answer_removes_the_loser(self):
+        other = "WHEN the Gate is opened, the Robot shall finish the current move."
+        result = run(HEADER + req(GOOD, "R1") + req(other, "R2"), answers={"overlap:R1+R2": "R1 wins"})
+        self.assertEqual([r.id for r in result.model.requirements], ["R1"])
+
+    def test_overlap_both_hold_is_recorded(self):
+        other = "WHEN the Gate is opened, the Robot shall sound a chime."
+        result = run(HEADER + req(GOOD, "R1") + req(other, "R2"), answers={"overlap:R1+R2": "1"})
+        self.assertIn("holds with R2", result.model.requirements[0].get("Agreed"))
+
+    def test_missing_field_question_and_answer(self):
+        result = run(HEADER + req(GOOD, risk="Medium", extra="Source: workshop\n"))
+        self.assertIn("field:R1:Verify", keys(result))
+        done = run(HEADER + req(GOOD, risk="Medium", extra="Source: workshop\n"),
+                   answers={"field:R1:Verify": "Test: open the Gate."})
+        self.assertNotIn("field:R1:Verify", keys(done))
+
+    def test_undefined_term_question_and_answer(self):
+        text = "WHEN the Gate is opened, the Robot shall go to the Charger."
+        self.assertIn("define:Charger", keys(run(HEADER + req(text))))
+        done = run(HEADER + req(text), answers={"define:Charger": "a charging point."})
+        self.assertEqual(done.model.glossary["Charger"], "a charging point.")
+
+    def test_not_a_term_writes_it_in_lower_case(self):
+        text = "WHEN the Gate is opened, the Robot shall go to the Charger."
+        done = run(HEADER + req(text), answers={"define:Charger": "not a term"})
+        self.assertIn("the charger", done.model.requirements[0].get("Text"))
+
+    def test_unit_question_and_answer(self):
+        text = "WHEN the Gate is opened, the Robot shall Stop within 2."
+        self.assertIn("unit:R1:2", keys(run(HEADER + req(text))))
+        done = run(HEADER + req(text), answers={"unit:R1:2": "seconds"})
+        self.assertIn("within 2 seconds", done.model.requirements[0].get("Text"))
+
+    def test_wording_question_and_answer(self):
+        text = "WHEN the Gate is opened, it shall Stop quickly."
+        result = run(HEADER + req(text), answers={"wording:R1:it": "the Robot",
+                                                  "wording:R1:quickly": "within 1 second"})
+        self.assertEqual(result.model.requirements[0].get("Text"),
+                         "WHEN the Gate is opened, the Robot shall Stop within 1 second.")
+
+    def test_split_two_shalls(self):
+        text = "WHEN the Gate is opened, the Robot shall Stop and the Robot shall beep."
+        answer = ("WHEN the Gate is opened, the Robot shall Stop. || "
+                  "WHEN the Gate is opened, the Robot shall beep.")
+        result = run(HEADER + req(text), answers={"split:R1": answer})
+        self.assertEqual([r.id for r in result.model.requirements], ["R1a", "R1b"])
+
+    def test_rewrite_text_that_fits_no_pattern(self):
+        result = run(HEADER + req("Robots stop at the Gate.", extra=""),
+                     answers={"text:R1": GOOD})
+        self.assertEqual(result.model.requirements[0].get("Text"), GOOD)
+
+    def test_empty_cell_and_way_out(self):
+        table = "States: Moving, Stopped\nEvents: Gate opens, Resume pressed\n\nState table:\n  Moving | Gate opens | Stopped | R1\n  Moving | Resume pressed | Same |\n  Stopped | Gate opens | Same | R1\n"
+        result = run(HEADER + table + req(GOOD, risk="High",
+                                         extra="Source: s\nWhy: w\nVerify: v\n"))
+        self.assertIn("cell:Stopped|Resume pressed", keys(result))
+        done = run(HEADER + table + req(GOOD, risk="High", extra="Source: s\nWhy: w\nVerify: v\n"),
+                   answers={"cell:Stopped|Resume pressed": "Moving | | only if the Gate is closed"})
+        self.assertEqual(done.questions, [])
+
+    def test_open_value_question_and_answer(self):
+        text = "WHEN the Gate is opened, the Robot shall Stop within [2] seconds."
+        self.assertIn("open:R1:Text:2", keys(run(HEADER + req(text))))
+        done = run(HEADER + req(text), answers={"open:R1:Text:2": "1"})
+        self.assertIn("within 1 seconds", done.model.requirements[0].get("Text"))
+
+    def test_high_risk_table_question_answered_none(self):
+        extra = "Source: s\nWhy: w\nVerify: v\n"
+        self.assertIn("table:R1", keys(run(HEADER + req(GOOD, risk="High", extra=extra))))
+        done = run(HEADER + req(GOOD, risk="High", extra=extra),
+                   answers={"table:R1": "none, no states here"})
+        self.assertEqual(done.questions, [])
+
+    def test_auto_fixes_need_no_answer(self):
+        result = run(HEADER + "\nID: R1\nText: when the Gate is opened, the Robot shall Stop.\n"
+                              "Pattern: State\nRisk: Low\n")
+        self.assertEqual(result.model.requirements[0].get("Pattern"), "Event")
+        self.assertTrue(result.model.requirements[0].get("Text").startswith("WHEN"))
+
+    def test_answer_for_a_question_that_never_arises_is_reported(self):
+        result = run(HEADER + req(GOOD), answers={"define:Forklift": "a lifting truck."})
+        self.assertEqual(result.unused, ["define:Forklift"])
+
+
+class Example(unittest.TestCase):
+
+    def setUp(self):
+        self.sets = reconcile.load(example_paths())
+
+    def test_example_without_answers_has_ten_questions(self):
+        result = reconcile.reconcile(self.sets, {})
+        self.assertEqual(len(result.questions), 10)
+
+    def test_example_with_answers_is_settled_and_passes_the_checker(self):
+        answers = reconcile.read_answers(os.path.join(EXAMPLES, "answers.txt"))
+        result = reconcile.reconcile(self.sets, answers)
+        self.assertEqual(result.questions, [])
+        self.assertEqual(result.unused, [])
+        merged = reconcile.render_notation(result.model)
+        findings = reqcheck.check_text(merged)
+        self.assertEqual(findings, [])
+        self.assertEqual(reconcile.scores(result),
+                         {"well formed": 100, "complete": 100, "testable": 100, "open questions": 0})
+
+    def test_scores_rise_as_answers_come_in(self):
+        before = reconcile.scores(reconcile.reconcile(self.sets, {}))
+        answers = reconcile.read_answers(os.path.join(EXAMPLES, "answers.txt"))
+        after = reconcile.scores(reconcile.reconcile(self.sets, answers))
+        self.assertLess(before["complete"], after["complete"])
+        self.assertLess(before["testable"], after["testable"])
+
+    def test_renders(self):
+        answers = reconcile.read_answers(os.path.join(EXAMPLES, "answers.txt"))
+        result = reconcile.reconcile(self.sets, answers)
+        text = reconcile.render_text(result)
+        self.assertIn("**R12.** WHEN the Gate is opened", text)
+        self.assertIn("## State table", text)
+        diagram = reconcile.render_diagram(result.model)
+        self.assertIn("Moving --> Stopped : Gate opens (R12)", diagram)
+        report = reconcile.render_report(result)
+        self.assertIn("0 open questions", report)
+
+
+class AskLoop(unittest.TestCase):
+
+    def test_ask_loop_saves_answers_and_goes_round_again(self):
+        given = iter(["1", "Stopped", "R12 wins", "", "", "", "", "", "", ""])
+        asked = []
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "answers.txt")
+            result = reconcile.ask_loop(example_paths(), path,
+                                        read=lambda prompt: next(given, ""),
+                                        write=asked.append)
+            saved = reconcile.read_answers(path)
+        self.assertEqual(saved, {"glossary:Robot": "1",
+                                 "cell-conflict:Moving|Gate opens": "Stopped",
+                                 "overlap:R12+R4": "R12 wins"})
+        self.assertEqual(len(result.questions), 7)
+
+    def test_command_line_writes_the_merged_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "merged.req")
+            code = reconcile.main(example_paths() + [
+                "--answers", os.path.join(EXAMPLES, "answers.txt"), "--out", out, "--render", "scores"])
+            with open(out, encoding="utf-8") as f:
+                merged = f.read()
+        self.assertEqual(code, 0)
+        self.assertIn("ID: R20", merged)
+        self.assertNotIn("ID: R4\n", merged)
+
+
+if __name__ == "__main__":
+    unittest.main()

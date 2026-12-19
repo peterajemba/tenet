@@ -1,0 +1,780 @@
+"""Reconcile requirement sets written in the workbook notation.
+
+Usage, from the repository root:
+
+    python reconciler/reconcile.py FILE.req [FILE.req ...]
+        [--answers ANSWERS.txt] [--ask] [--out MERGED.req]
+        [--render report|questions|notation|text|diagram|scores]
+
+The reconciler:
+
+1. reads one or more sets, even small ones with a few requirements each,
+2. merges them into one model, and turns every clash between them into a
+   question (two meanings for a term, two texts for an ID, two answers for
+   the same state table cell, two requirements that answer the same trigger
+   differently),
+3. runs the notation checker on the model and turns what only the owner can
+   settle into more questions (open values, undefined terms, missing fields,
+   numbers with no unit, vague words, empty state table cells),
+4. folds in the answers from an answers file, and goes round again until
+   nothing more can be settled,
+5. renders the model at any time as notation, as full requirements text, or
+   as a state diagram, with scores from the checker's fixed rules.
+
+The answers file holds one answer per line, "KEY = answer". Every question
+shows its KEY. With --ask, the reconciler asks each open question in turn and
+writes your answers to the answers file, then goes round again.
+
+Everything is fixed rules. No AI model takes part, so the same files and
+answers always give the same result. The reconciler can tell you that a set is
+well formed and where it needs the owner. It can't tell you that it is right.
+"""
+import os
+import re
+import sys
+from dataclasses import dataclass, field
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "notation"))
+
+import reqcheck  # noqa: E402
+from reqcheck import Requirement, RequirementSet, TableRow  # noqa: E402
+
+FIELD_ORDER = ("ID", "Text", "Pattern", "Terms", "Measures", "Source", "Why",
+               "Risk", "Table", "Verify")
+MAX_ROUNDS = 20
+
+
+@dataclass
+class Question:
+    key: str
+    kind: str
+    prompt: str
+    options: list = field(default_factory=list)
+
+    def as_text(self):
+        lines = [f"[{self.key}]", f"  {self.prompt}"]
+        for n, option in enumerate(self.options, start=1):
+            lines.append(f"  {n}. {option}")
+        return "\n".join(lines)
+
+
+@dataclass
+class Result:
+    model: RequirementSet
+    questions: list
+    changes: list
+    used: set
+    unused: list
+    findings: list
+
+
+# ---------------------------------------------------------------- answers file
+
+def read_answers(path):
+    answers = {}
+    if not path or not os.path.exists(path):
+        return answers
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if not line.strip() or line.lstrip().startswith("#") or " = " not in line:
+                continue
+            key, answer = line.split(" = ", 1)
+            answers[key.strip()] = answer.strip()
+    return answers
+
+
+def append_answer(path, key, answer):
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(f"{key} = {answer}\n")
+
+
+def _choice(answer, options):
+    """An answer may be an option's number or its text. Returns the option, or None."""
+    a = answer.strip()
+    if a.isdigit() and 1 <= int(a) <= len(options):
+        return options[int(a) - 1]
+    for option in options:
+        if a.lower() == option.lower():
+            return option
+    return None
+
+
+# ---------------------------------------------------------------- merging
+
+def _norm(text):
+    return re.sub(r"\s+", " ", text.strip().rstrip(".")).lower()
+
+
+def _copy_req(r, rid=None):
+    new = Requirement(id=rid or r.id, line=r.line)
+    new.fields = dict(r.fields)
+    new.field_lines = dict(r.field_lines)
+    if rid:
+        new.fields["ID"] = rid
+    return new
+
+
+def merge(sets, answers, used):
+    """Merge parsed sets into one model. Clashes become questions unless answered."""
+    model = RequirementSet(version=reqcheck.NOTATION_VERSION)
+    questions, changes = [], []
+
+    def ask(q):
+        if q.key in answers:
+            used.add(q.key)
+            return answers[q.key]
+        questions.append(q)
+        return None
+
+    for name, rs in sets:
+        model.problems.extend(rs.problems)
+        for s in rs.systems:
+            if s not in model.systems:
+                model.systems.append(s)
+        for target, items in ((model.units, rs.units), (model.states, rs.states),
+                              (model.events, rs.events)):
+            for item in items:
+                if item not in target:
+                    target.append(item)
+
+    # glossary: the same term with two meanings
+    meanings = {}
+    for name, rs in sets:
+        for term, meaning in rs.glossary.items():
+            meanings.setdefault(term, [])
+            if all(_norm(meaning) != _norm(m) for m, _ in meanings[term]):
+                meanings[term].append((meaning, name))
+    for term, found in meanings.items():
+        model.glossary[term] = found[0][0]
+        if len(found) > 1:
+            options = [m for m, _ in found]
+            sources = ", ".join(n for _, n in found)
+            answer = ask(Question(f"glossary:{term}", "glossary",
+                                  f"'{term}' has {len(found)} meanings ({sources}). Which is right? "
+                                  "Pick one, or write a new meaning.", options))
+            if answer:
+                chosen = _choice(answer, options) or answer
+                model.glossary[term] = chosen
+                changes.append(f"Glossary: '{term}' now means: {chosen}")
+
+    # state table: the same cell filled two ways
+    cells = {}
+    for name, rs in sets:
+        for row in rs.table:
+            cells.setdefault((row.state, row.event), []).append((row, name))
+    for (state, event), rows in cells.items():
+        first = rows[0][0]
+        merged = TableRow(state, event, first.next, list(first.refs), first.note, first.line)
+        nexts = []
+        for row, name in rows:
+            for ref in row.refs:
+                if ref not in merged.refs:
+                    merged.refs.append(ref)
+            if row.note and not merged.note:
+                merged.note = row.note
+            if row.next not in nexts:
+                nexts.append(row.next)
+        if len(nexts) > 1:
+            answer = ask(Question(f"cell-conflict:{state}|{event}", "cell-conflict",
+                                  f"In state {state}, when '{event}' happens, the sets disagree "
+                                  "on the next state. Which is right?", nexts))
+            if answer:
+                merged.next = _choice(answer, nexts) or answer
+                changes.append(f"State table: {state} | {event} now goes to {merged.next}")
+        model.table.append(merged)
+
+    # requirements: the same ID with two texts, and the same text under two IDs
+    by_id = {}
+    for name, rs in sets:
+        for r in rs.requirements:
+            by_id.setdefault(r.id, []).append((r, name))
+    for rid, found in by_id.items():
+        base = _copy_req(found[0][0])
+        model.requirements.append(base)
+        extra = []
+        for r, name in found[1:]:
+            if _norm(r.get("Text")) == _norm(base.get("Text")):
+                for fname, value in r.fields.items():
+                    if fname not in base.fields or not base.get(fname):
+                        base.fields[fname] = value
+                continue
+            extra.append((r, name))
+        for n, (r, name) in enumerate(extra, start=2):
+            options = ["first", "second", "both"]
+            answer = ask(Question(f"same-id:{rid}:{n}", "same-id",
+                                  f"{rid} has two texts. First ({found[0][1]}): "
+                                  f"\"{base.get('Text')}\" Second ({name}): \"{r.get('Text')}\" "
+                                  "Keep the first, the second, or both (the second gets a new ID)?",
+                                  options))
+            choice = _choice(answer, options) if answer else None
+            if choice == "first":
+                changes.append(f"{rid}: kept the first text")
+            elif choice == "second":
+                at = model.requirements.index(base)
+                base = _copy_req(r)
+                model.requirements[at] = base
+                changes.append(f"{rid}: kept the second text")
+            else:
+                model.requirements.append(_copy_req(r, f"{rid}-{n}"))
+                if choice == "both":
+                    changes.append(f"{rid}: kept both; the second is now {rid}-{n}")
+
+    _duplicates(model, ask, changes)
+    return model, questions, changes
+
+
+def _duplicates(model, ask, changes):
+    seen = {}
+    for r in list(model.requirements):
+        key = _norm(r.get("Text"))
+        if not key:
+            continue
+        if key in seen:
+            first = seen[key]
+            options = [first.id, r.id, "both"]
+            answer = ask(Question(f"duplicate:{first.id}+{r.id}", "duplicate",
+                                  f"{first.id} and {r.id} say the same thing. Which ID stays?",
+                                  options))
+            choice = _choice(answer, options) if answer else None
+            if choice in (first.id, r.id):
+                drop = r if choice == first.id else first
+                model.requirements.remove(drop)
+                changes.append(f"{drop.id} removed: same text as {choice}")
+                if drop is first:
+                    seen[key] = r
+        else:
+            seen[key] = r
+
+
+# ---------------------------------------------------------------- questions from the model
+
+CONDITION = re.compile(r"^(WHEN|WHILE|IF|WHERE)\s+(.*?),\s+(?:THEN\s+)?(.*)$")
+ARTICLE = re.compile(r"\b(the|a|an|every|each|all)\b\s*", re.IGNORECASE)
+
+
+def _condition(text):
+    m = CONDITION.match(re.sub(r"\s+", " ", text.strip()))
+    if not m:
+        return None
+    clause = ARTICLE.sub("", m.group(2)).lower().strip()
+    response = ARTICLE.sub("", m.group(3)).lower().strip().rstrip(".")
+    return m.group(1), clause, response
+
+
+def overlaps(model):
+    """Pairs of requirements that answer the same trigger in different ways."""
+    groups = {}
+    for r in model.requirements:
+        c = _condition(r.get("Text"))
+        if c:
+            groups.setdefault((c[0], c[1]), []).append((r, c[2]))
+    pairs = []
+    for items in groups.values():
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                if items[i][1] != items[j][1]:
+                    pairs.append((items[i][0], items[j][0]))
+    return pairs
+
+
+def model_questions(model, findings):
+    qs = []
+    reqs = {r.id: r for r in model.requirements}
+
+    for a, b in overlaps(model):
+        qs.append(Question(f"overlap:{a.id}+{b.id}", "overlap",
+                           f"{a.id} and {b.id} answer the same trigger differently. "
+                           f"{a.id}: \"{a.get('Text')}\" {b.id}: \"{b.get('Text')}\" "
+                           "Can both hold, or does one win?",
+                           ["both hold", f"{a.id} wins", f"{b.id} wins"]))
+
+    for r in model.requirements:
+        risk = r.get("Risk")
+        if risk not in reqcheck.RISKS:
+            qs.append(Question(f"field:{r.id}:Risk", "field",
+                               f"What is the risk of {r.id}?", list(reqcheck.RISKS)))
+            continue
+        for fname in reqcheck.REQUIRED_FIELDS[risk]:
+            if not r.get(fname):
+                qs.append(Question(f"field:{r.id}:{fname}", "field",
+                                   f"{r.id} is {risk} risk and needs {fname}. What is it?"))
+        if risk == "High" and r.id not in {ref for row in model.table for ref in row.refs} \
+                and not r.get("Table").lower().startswith("none"):
+            qs.append(Question(f"table:{r.id}", "table",
+                               f"{r.id} is high risk but in no state table row. Which cell does it "
+                               "govern ('State | Event'), or why does it need none ('none, because ...')?"))
+
+    seen_terms = set()
+    for f in findings:
+        r = reqs.get(f.where)
+        if f.rule == "N07":
+            term = re.match(r"'(.+)' is capitalized", f.message).group(1)
+            if term not in seen_terms:
+                seen_terms.add(term)
+                qs.append(Question(f"define:{term}", "define",
+                                   f"'{term}' is used in {f.where} but isn't in the glossary. "
+                                   "What does it mean? (Or answer 'not a term' to write it in lower case.)"))
+        elif f.rule == "N08" and r:
+            number = re.search(r"number (\S+) has", f.message).group(1)
+            qs.append(Question(f"unit:{r.id}:{number}", "unit",
+                               f"In {r.id}, what unit goes with {number}?"))
+        elif f.rule in ("N05", "N06") and r:
+            word = re.search(r"'([^']+)'", f.message).group(1)
+            what = "a number or a definition" if f.rule == "N05" else "the thing it stands for"
+            qs.append(Question(f"wording:{r.id}:{word}", "wording",
+                               f"In {r.id}, what should replace '{word}'? Give {what}."))
+        elif f.rule == "N01" and r:
+            qs.append(Question(f"split:{r.id}", "split",
+                               f"{r.id} says more than one thing: \"{r.get('Text')}\" "
+                               "Write each requirement, separated by ' || '."))
+        elif f.rule in ("N02", "N03") and f.severity == "error" and r:
+            qs.append(Question(f"text:{r.id}", "text",
+                               f"{r.id} doesn't fit a pattern ({f.message}) Rewrite its text."))
+        elif f.rule == "N13":
+            state, event = f.where.split(" | ", 1)
+            qs.append(Question(f"cell:{state}|{event}", "cell",
+                               f"In state {state}, what happens when '{event}' happens? "
+                               "Answer 'next state | requirement IDs | note' (Same and n/a allowed)."))
+        elif f.rule == "N14":
+            qs.append(Question(f"way-out:{f.where}", "way-out",
+                               f"Nothing leads out of state {f.where}. Which event does, and to "
+                               "which state? Answer 'event | next state'."))
+        elif f.rule == "N15":
+            value = re.search(r"\[(.*)\]$", f.message).group(1)
+            if r:
+                fname = re.search(r"open value in (\w+):", f.message).group(1)
+                qs.append(Question(f"open:{r.id}:{fname}:{value}", "open",
+                                   f"{r.id} {fname} has an open value: [{value}]. What is it?"))
+            else:
+                qs.append(Question(f"open:table:{f.where}:{value}", "open",
+                                   f"The state table cell {f.where} has an open value: [{value}]. "
+                                   "What is it?"))
+    unique, keys = [], set()
+    for q in qs:
+        if q.key not in keys:
+            keys.add(q.key)
+            unique.append(q)
+    return unique
+
+
+# ---------------------------------------------------------------- applying answers
+
+def _req(model, rid):
+    for r in model.requirements:
+        if r.id == rid:
+            return r
+    return None
+
+
+def _row(model, state, event):
+    for row in model.table:
+        if row.state == state and row.event == event:
+            return row
+    return None
+
+
+def apply_answer(model, q, answer):
+    """Apply one answer. Returns a line describing the change, or None if nothing changed."""
+    a = answer.strip()
+    if not a or a.lower() == "skip":
+        return None
+    parts = q.key.split(":")
+    kind = parts[0]
+
+    if kind == "overlap":
+        choice = _choice(a, q.options)
+        a_id, b_id = parts[1].split("+")
+        if choice and choice.endswith(" wins"):
+            loser = b_id if choice.startswith(a_id) else a_id
+            r = _req(model, loser)
+            if r:
+                model.requirements.remove(r)
+                for row in model.table:
+                    row.refs = [ref for ref in row.refs if ref != loser]
+                return f"{loser} removed: {choice}"
+        if choice == "both hold":
+            for rid, other in ((a_id, b_id), (b_id, a_id)):
+                r = _req(model, rid)
+                if r:
+                    r.fields["Agreed"] = (r.get("Agreed") + f"; holds with {other}").strip("; ")
+            return f"{a_id} and {b_id} both hold"
+        return None
+
+    if kind == "field":
+        r = _req(model, parts[1])
+        if r:
+            value = _choice(a, q.options) if q.options else None
+            r.fields[parts[2]] = value or a
+            return f"{r.id} {parts[2]}: {value or a}"
+    if kind == "table":
+        r = _req(model, parts[1])
+        if not r:
+            return None
+        if a.lower().startswith("none"):
+            r.fields["Table"] = a
+            return f"{r.id} Table: {a}"
+        if " | " in a:
+            state, event = [p.strip() for p in a.split(" | ", 1)]
+            row = _row(model, state, event)
+            if row and r.id not in row.refs:
+                row.refs.append(r.id)
+                return f"State table: {state} | {event} now names {r.id}"
+        return None
+    if kind == "define":
+        term = q.key.split(":", 1)[1]
+        if a.lower() == "not a term":
+            for r in model.requirements:
+                r.fields["Text"] = re.sub(rf"(?<![\w-]){re.escape(term)}(?![\w-])",
+                                          term.lower(), r.get("Text"))
+            return f"'{term}' written in lower case"
+        model.glossary[term] = a
+        return f"Glossary: added '{term}'"
+    if kind == "unit":
+        r = _req(model, parts[1])
+        number = parts[2]
+        if r:
+            pattern = re.compile(rf"(?<![\w.\-])(\[?{re.escape(number)}\]?)(?!\w|\.\d)")
+            text, n = pattern.subn(lambda m: f"{m.group(1)} {a}", r.get("Text"), count=1)
+            if n:
+                r.fields["Text"] = text
+                return f"{r.id}: {number} {a}"
+        return None
+    if kind == "wording":
+        r = _req(model, parts[1])
+        word = q.key.split(":", 2)[2]
+        if r:
+            text, n = re.subn(rf"(?<![\w-]){re.escape(word)}(?![\w-])", a, r.get("Text"),
+                              count=1, flags=re.IGNORECASE)
+            if n:
+                r.fields["Text"] = re.sub(r"\s+", " ", text)
+                return f"{r.id}: '{word}' replaced with '{a}'"
+        return None
+    if kind == "split":
+        r = _req(model, parts[1])
+        texts = [t.strip() for t in a.split("||") if t.strip()]
+        if r and len(texts) > 1:
+            at = model.requirements.index(r)
+            model.requirements.remove(r)
+            for n, text in enumerate(texts):
+                new = _copy_req(r, f"{r.id}{'abcdefghij'[n]}")
+                new.fields["Text"] = text
+                new.fields["Pattern"] = reqcheck.detected_pattern(text)
+                model.requirements.insert(at + n, new)
+            for row in model.table:
+                if r.id in row.refs:
+                    row.refs = [ref for ref in row.refs if ref != r.id] + \
+                        [f"{r.id}{'abcdefghij'[n]}" for n in range(len(texts))]
+            return f"{r.id} split into {len(texts)} requirements"
+        return None
+    if kind == "text":
+        r = _req(model, parts[1])
+        if r:
+            r.fields["Text"] = a
+            return f"{r.id}: text rewritten"
+    if kind in ("cell", "way-out"):
+        if kind == "cell":
+            state, event = q.key.split(":", 1)[1].split("|", 1)
+            cells = [c.strip() for c in a.split("|")]
+        else:
+            state = q.key.split(":", 1)[1]
+            cells = [c.strip() for c in a.split("|")]
+            if len(cells) < 2:
+                return None
+            event, cells = cells[0], cells[1:]
+        cells += [""] * (3 - len(cells))
+        row = _row(model, state, event)
+        refs = reqcheck._split_list(cells[1])
+        if row:
+            row.next, row.refs, row.note = cells[0], refs or row.refs, cells[2] or row.note
+        else:
+            model.table.append(TableRow(state, event, cells[0], refs, cells[2], 0))
+        return f"State table: {state} | {event} goes to {cells[0]}"
+    if kind == "open":
+        value = q.key.split(":", 3)[3] if parts[1] != "table" else q.key.split(":", 3)[3]
+        if parts[1] == "table":
+            state, event = parts[2].split(" | ", 1)
+            row = _row(model, state, event)
+            if row:
+                for attr in ("next", "note"):
+                    old = getattr(row, attr)
+                    if f"[{value}]" in old:
+                        setattr(row, attr, old.replace(f"[{value}]", a, 1))
+                        return f"State table: {state} | {event}: [{value}] is now {a}"
+            return None
+        r = _req(model, parts[1])
+        fname = parts[2]
+        if r and f"[{value}]" in r.get(fname):
+            r.fields[fname] = r.get(fname).replace(f"[{value}]", a, 1)
+            return f"{r.id} {fname}: [{value}] is now {a}"
+        return None
+    return None
+
+
+def auto_fixes(model):
+    """Mechanical fixes that need no owner: keyword capitals and the Pattern field."""
+    changes = []
+    for r in model.requirements:
+        text = r.get("Text")
+        first = text.split()[0] if text.split() else ""
+        if first.upper() in reqcheck.KEYWORD_PATTERN and first != first.upper():
+            r.fields["Text"] = first.upper() + text[len(first):]
+            changes.append(f"{r.id}: keyword written in capitals")
+        pattern = r.get("Pattern")
+        found = reqcheck.detected_pattern(reqcheck._strip_brackets(r.get("Text")))
+        if r.get("Text") and pattern != found and (pattern in reqcheck.PATTERNS or not pattern):
+            r.fields["Pattern"] = found
+            changes.append(f"{r.id}: Pattern set to {found}")
+    return changes
+
+
+# ---------------------------------------------------------------- the loop
+
+def reconcile(sets, answers):
+    used = set()
+    model, merge_questions, changes = merge(sets, answers, used)
+    for _ in range(MAX_ROUNDS):
+        changes += auto_fixes(model)
+        findings = reqcheck.check(model)
+        questions = model_questions(model, findings)
+        progressed = False
+        for q in questions:
+            if q.key in answers and q.key not in used:
+                change = apply_answer(model, q, answers[q.key])
+                used.add(q.key)
+                if change:
+                    changes.append(change)
+                    progressed = True
+                    break  # the model changed: look again
+        if not progressed:
+            break
+    findings = reqcheck.check(model)
+    questions = merge_questions + [q for q in model_questions(model, findings)
+                                   if q.key not in used]
+    unused = [k for k in answers if k not in used]
+    return Result(model, questions, changes, used, unused, findings)
+
+
+def load(paths):
+    sets = []
+    for path in paths:
+        with open(path, encoding="utf-8") as f:
+            sets.append((os.path.basename(path), reqcheck.parse(f.read())))
+    return sets
+
+
+# ---------------------------------------------------------------- scores
+
+def scores(result):
+    """Three measures of form, each 0 to 100, from the checker's fixed rules."""
+    model, findings = result.model, result.findings
+    reqs = model.requirements
+    if not reqs:
+        return {"well formed": 0, "complete": 0, "testable": 0, "open questions": len(result.questions)}
+    by_req = {}
+    for f in findings:
+        by_req.setdefault(f.where, set()).add(f.rule)
+
+    form_rules = {"N01", "N02", "N03", "N07", "N08", "N10"}
+    well_formed = sum(1 for r in reqs if not (by_req.get(r.id, set()) & form_rules))
+
+    needed = filled = 0
+    for r in reqs:
+        for fname in reqcheck.REQUIRED_FIELDS.get(r.get("Risk"), reqcheck.REQUIRED_FIELDS["High"]):
+            needed += 1
+            value = r.get(fname)
+            if value and "[" not in value:
+                filled += 1
+    if model.states and model.events:
+        cells = {(row.state, row.event): row for row in model.table}
+        for s in model.states:
+            for e in model.events:
+                needed += 1
+                row = cells.get((s, e))
+                if row and "[" not in row.next + row.note:
+                    filled += 1
+    undefined = sum(1 for f in findings if f.rule == "N07")
+    needed += undefined
+
+    testable = 0
+    for r in reqs:
+        rules = by_req.get(r.id, set())
+        has_check = r.get("Risk") == "Low" or (r.get("Verify") and "[" not in r.get("Verify"))
+        if has_check and not (rules & {"N05", "N06", "N08"}):
+            testable += 1
+
+    pct = lambda n, d: round(100 * n / d) if d else 100  # noqa: E731
+    return {"well formed": pct(well_formed, len(reqs)), "complete": pct(filled, needed),
+            "testable": pct(testable, len(reqs)), "open questions": len(result.questions)}
+
+
+# ---------------------------------------------------------------- renders
+
+def render_notation(model):
+    out = [f"Notation: {reqcheck.NOTATION_VERSION}", f"System: {', '.join(model.systems)}", ""]
+    if model.glossary:
+        out.append("Glossary:")
+        out += [f"  {t}: {m}" for t, m in model.glossary.items()]
+        out.append("")
+    if model.units:
+        out += [f"Units: {', '.join(model.units)}", ""]
+    if model.states:
+        out.append(f"States: {', '.join(model.states)}")
+    if model.events:
+        out.append(f"Events: {', '.join(model.events)}")
+    if model.table:
+        out += ["", "State table:"]
+        for row in sorted(model.table, key=lambda r: (
+                model.states.index(r.state) if r.state in model.states else 99,
+                model.events.index(r.event) if r.event in model.events else 99)):
+            cells = [row.state, row.event, row.next, ", ".join(row.refs)]
+            if row.note:
+                cells.append(row.note)
+            out.append("  " + " | ".join(cells).rstrip())
+    for r in model.requirements:
+        out.append("")
+        names = [f for f in FIELD_ORDER if r.get(f)] + \
+            [f for f in r.fields if f not in FIELD_ORDER and r.get(f)]
+        for fname in names:
+            out.append(f"{fname}: {r.get(fname)}")
+    return "\n".join(out) + "\n"
+
+
+def render_text(result, title="Requirements"):
+    model = result.model
+    out = [f"# {title}", "", f"Systems: {', '.join(model.systems)}.", ""]
+    s = scores(result)
+    out.append(f"Well formed {s['well formed']}%, complete {s['complete']}%, "
+               f"testable {s['testable']}%, {s['open questions']} open questions.")
+    out += ["", "## Glossary", ""]
+    out += [f"- **{t}:** {m}" for t, m in model.glossary.items()]
+    for risk in ("High", "Medium", "Low"):
+        group = [r for r in model.requirements if r.get("Risk") == risk]
+        if not group:
+            continue
+        out += ["", f"## {risk} risk", ""]
+        for r in group:
+            out.append(f"**{r.id}.** {r.get('Text')}")
+            for fname in ("Why", "Source", "Verify"):
+                if r.get(fname):
+                    out.append(f"- {fname}: {r.get(fname)}")
+            out.append("")
+    other = [r for r in model.requirements if r.get("Risk") not in reqcheck.RISKS]
+    if other:
+        out += ["## Risk not yet set", ""]
+        out += [f"**{r.id}.** {r.get('Text')}" for r in other]
+    if model.table:
+        out += ["", "## State table", "", "| State | " + " | ".join(model.events) + " |",
+                "|---" * (len(model.events) + 1) + "|"]
+        cells = {(row.state, row.event): row for row in model.table}
+        for state in model.states:
+            row_cells = []
+            for event in model.events:
+                row = cells.get((state, event))
+                row_cells.append(row.next if row else "(empty)")
+            out.append(f"| {state} | " + " | ".join(row_cells) + " |")
+    if result.questions:
+        out += ["", "## Open questions", ""]
+        out += [f"{n}. {q.prompt}" for n, q in enumerate(result.questions, start=1)]
+    return "\n".join(out).rstrip() + "\n"
+
+
+def render_diagram(model):
+    """A Mermaid state diagram of the state table."""
+    out = ["stateDiagram-v2"]
+    ids = {s: re.sub(r"\W", "_", s) for s in model.states}
+    for s in model.states:
+        out.append(f"    state \"{s}\" as {ids[s]}")
+    for row in model.table:
+        if row.next in model.states and row.next != row.state and row.state in ids:
+            label = row.event + (f" ({', '.join(row.refs)})" if row.refs else "")
+            out.append(f"    {ids[row.state]} --> {ids[row.next]} : {label}")
+    open_rows = [r for r in model.table if "[" in r.next]
+    for row in open_rows:
+        out.append(f"    %% open: {row.state} | {row.event} -> {row.next}")
+    return "\n".join(out) + "\n"
+
+
+def render_report(result):
+    out = []
+    s = scores(result)
+    out.append(f"Scores: well formed {s['well formed']}%, complete {s['complete']}%, "
+               f"testable {s['testable']}%")
+    out.append(f"{len(result.model.requirements)} requirements, "
+               f"{len(result.questions)} open questions")
+    if result.changes:
+        out += ["", "Changes made:"] + [f"  - {c}" for c in result.changes]
+    if result.questions:
+        out += ["", "Open questions (answer as 'KEY = answer'):", ""]
+        out += [q.as_text() for q in result.questions]
+    if result.unused:
+        out += ["", "Answers not used (the question no longer arises):"]
+        out += [f"  - {k}" for k in result.unused]
+    return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------- command line
+
+def ask_loop(paths, answers_path, read=input, write=print):
+    """Ask each open question, save the answer, and go round again."""
+    while True:
+        result = reconcile(load(paths), read_answers(answers_path))
+        asked = False
+        for q in result.questions:
+            write(q.as_text())
+            answer = read("  Answer (Enter to skip): ").strip()
+            if answer:
+                append_answer(answers_path, q.key, answer)
+                asked = True
+                break  # one answer can change the other questions
+        if not asked:
+            return result
+
+
+def main(argv):
+    paths, answers_path, out_path, render, ask = [], None, None, "report", False
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--answers":
+            answers_path, i = argv[i + 1], i + 2
+        elif arg == "--out":
+            out_path, i = argv[i + 1], i + 2
+        elif arg == "--render":
+            render, i = argv[i + 1], i + 2
+        elif arg == "--ask":
+            ask, i = True, i + 1
+        else:
+            paths.append(arg)
+            i += 1
+    if not paths:
+        print(__doc__.strip().splitlines()[2].strip())
+        return 2
+    if ask:
+        if not answers_path:
+            print("--ask needs --answers FILE to save your answers in.")
+            return 2
+        result = ask_loop(paths, answers_path)
+    else:
+        result = reconcile(load(paths), read_answers(answers_path))
+    if out_path:
+        with open(out_path, "w", encoding="utf-8") as f:
+            f.write(render_notation(result.model))
+    renders = {
+        "report": lambda: render_report(result),
+        "questions": lambda: "\n".join(q.as_text() for q in result.questions) + "\n",
+        "notation": lambda: render_notation(result.model),
+        "text": lambda: render_text(result),
+        "diagram": lambda: render_diagram(result.model),
+        "scores": lambda: "\n".join(f"{k}: {v}" for k, v in scores(result).items()) + "\n",
+    }
+    if render not in renders:
+        print(f"Unknown render '{render}'. Use one of: {', '.join(renders)}.")
+        return 2
+    sys.stdout.write(renders[render]())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,12 @@
+# Answers from the invented owner, one per line: KEY = answer.
+# Every system, person and number here is made up for teaching.
+glossary:Robot = 1
+cell-conflict:Moving|Gate opens = Stopped
+overlap:R12+R4 = R12 wins
+table:R5 = none, the obstacle stop applies whenever a Robot moves and is tested on its own
+field:R20:Verify = Test: drain a test battery to 19 percent during a Shelf move.
+cell:Stopped|Power returns = Same | | stays Stopped until Resume
+define:Charger = a charging point at the edge of the Zone.
+unit:R20:20 = percent
+wording:R5:quickly = within 1 second
+wording:R5:it = the Robot
