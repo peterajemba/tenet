@@ -1,0 +1,31 @@
+# An invented smart door lock, for the getting-started guide.
+Notation: 0.1
+System: Lock, Phone app
+
+Glossary:
+  Lock: the smart lock on one front door.
+  Phone app: the owner's app that controls the Lock.
+  Owner: the person who set up the Lock.
+  Code: a 6-digit number that opens the Lock.
+  Lock out: refuse every Code until the lockout time ends.
+
+ID: R1
+Text: The Phone app shall show the Lock's battery level as a percentage.
+Pattern: Always
+Risk: Low
+
+ID: R2
+Text: WHEN a correct Code is entered, the Lock shall unlock within [1] second.
+Pattern: Event
+Source: [Owner interview]
+Risk: Medium
+Verify: Test: enter a correct Code; the Lock unlocks within 1 second.
+
+ID: R3
+Text: IF a wrong Code is entered [5] times in a row, THEN the Lock shall Lock out for [10] minutes.
+Pattern: Unwanted
+Source: [security review]
+Why: Guessing Codes must take too long to be worth trying.
+Risk: High
+Table: none, the lockout holds whatever the door was doing.
+Verify: Test: enter a wrong Code 5 times; a correct Code is refused for 10 minutes.
