@@ -1,0 +1,254 @@
+# Requirements notation, version 0.1
+
+Copyright (c) 2026 Peter Ajemba.
+
+This specification is licensed under the [Creative Commons Attribution 4.0 International License (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). You may share and adapt it for any purpose, including commercial use, as long as you give credit as described in "How to credit this spec" below and say whether you made changes. The reference tools in this repository are under the MIT License (`LICENSE`).
+
+"Open" here means the rules are written down in full, so any person or any tool can follow them, and nothing depends on one vendor's product. The reference checker for this version is `notation/reqcheck.py`.
+
+## How to credit this spec
+
+When you use, quote or adapt this spec, credit it like this:
+
+> Requirements notation, version 0.1, by Peter Ajemba, licensed under CC BY 4.0.
+
+Link to the source repository where you can. If you change the rules, say that your version is adapted from version 0.1 and what you changed, so readers don't take your rules for the original. A tool that implements the notation can say which version it reads. `CITATION.cff` at the top of the repository gives the same credit in a form that GitHub and reference managers read.
+
+## 1. Purpose and scope
+
+The notation gives each requirement a fixed shape, so that people and agents read it one way and fixed rules can check it.
+
+Version 0.1 covers:
+
+- the file format: a header, a glossary, an optional state table and requirement records
+- the five text patterns and the rules for writing a requirement’s text
+- the fields each requirement needs at each risk level
+- open values, written in brackets
+- 17 checker rules, N00 to N16, and the checker’s output
+
+Version 0.1 doesn’t cover merging several sets, finding most conflicts and gaps, or producing code or tests from a set. Those belong to later tools that build on this spec. Section 11 says how.
+
+The five text patterns come from EARS, the Easy Approach to Requirements Syntax, published in 2009 by Alistair Mavin, Philip Wilkinson, Adrian Harwood and Mark Novak. This spec uses them as written and adds the fields, the file format and the checker rules.
+
+## 2. Words used in this spec
+
+- **Must:** a file that breaks the rule fails the check.
+- **Should:** a file that breaks the rule gets a warning.
+- **May:** optional.
+- **System:** a thing the set describes, named in the header, such as a Robot or an Operator app.
+- **Glossary term:** a word or phrase defined in the glossary. Glossary terms are capitalized in requirement text.
+- **Open value:** anything in square brackets: a number, a name or a decision nobody has settled yet.
+- **Set:** one file of requirements.
+
+## 3. A file at a glance
+
+An invented warehouse robot, cut down from the example in the repository:
+
+```text
+Notation: 0.1
+System: Robot, Operator app
+
+Glossary:
+  Robot: one warehouse robot that carries Shelves inside the Zone.
+  Gate: the only door into the Zone.
+  Zone: the fenced floor area where Robots work.
+  Stop: come to a full stop and hold position.
+
+States: Moving, Stopped
+Events: Gate opens, Resume pressed
+
+State table:
+  Moving | Gate opens | Stopped | R12
+  Moving | Resume pressed | Same |
+  Stopped | Gate opens | Same | R12
+  Stopped | Resume pressed | Moving | | only if the Gate is closed
+
+ID: R12
+Text: WHEN the Gate is opened, every Robot in the Zone shall Stop.
+Pattern: Event
+Terms: Gate, Robot, Zone, Stop
+Source: [site safety officer]
+Why: People enter the Zone only through the Gate.
+Risk: High
+Verify: Test: open the Gate during a run; every Robot Stops.
+```
+
+## 4. File format
+
+### 4.1 Lines
+
+- A file is plain UTF-8 text. The usual file name ending is `.req`.
+- A line that starts with `#` is a comment. Blank lines are ignored.
+- Every other line that starts at the left edge is `Name: value`.
+- An indented line continues the field above it, or adds an item to the header list above it.
+
+### 4.2 Header
+
+The header comes before the first requirement.
+
+| Header | Need | What it holds |
+| --- | --- | --- |
+| Notation | Should | The spec version the file follows, such as 0.1 |
+| System | Must | The systems the set describes, separated by commas. Each counts as a glossary term |
+| Glossary | Must, when the text uses capitalized terms | One indented line per term: `Term: meaning`. A term can be several words |
+| Units | May | Extra units this set uses, separated by commas, such as `crate, crates` |
+| States | Must, with a state table | The states, separated by commas |
+| Events | Must, with a state table | The events, separated by commas |
+| State table | Must, when the set has a high-risk requirement that depends on state | One indented row per cell (section 4.4) |
+
+### 4.3 Requirement records
+
+A requirement starts at a line `ID: ...` and runs to the next `ID:` line or the end of the file.
+
+| Field | Need | What it holds |
+| --- | --- | --- |
+| ID | Must, at every risk | A name used once in the set, such as R12, R5a or R-power |
+| Text | Must, at every risk | The requirement itself, written to section 5 |
+| Pattern | Must, at every risk | Always, Event, State, Unwanted, Optional or Complex |
+| Risk | Must, at every risk | Low, Medium or High (section 6) |
+| Source | Must, at Medium and High | Who or what the requirement came from |
+| Verify | Must, at Medium and High | How to show it is met, such as a test |
+| Why | Must, at High | The reason the requirement exists |
+| Terms | May | The glossary terms the text uses |
+| Measures | May | The numbers in the text and what happens at each limit |
+| Table | May | For a high-risk requirement in no state table row: `none`, then the reason |
+
+A file may add fields of its own. Checkers ignore fields they don’t know, so a team can extend the notation without breaking the core.
+
+### 4.4 State table rows
+
+Each row is one cell of the table, written as:
+
+```text
+state | event | next | requirement IDs | note
+```
+
+- **State** must be in States, and **event** must be in Events.
+- **Next** must be a state, `Same`, `n/a` or an open value in brackets.
+- **Requirement IDs** name the requirements the cell carries out, separated by commas. It may be empty.
+- **Note** is free text, such as a condition. Open values in a note count as questions.
+- Every pair of state and event must have exactly one row, so an empty cell is a gap anyone can see.
+- Every state must have at least one event that leads to a different state.
+
+## 5. Writing the Text
+
+### 5.1 Patterns
+
+| Pattern | Shape | Example (invented) |
+| --- | --- | --- |
+| Always | The \[system\] shall \[response\]. | The Robot shall travel at no more than 1.5 metres per second. |
+| Event | WHEN \[trigger\], the \[system\] shall \[response\]. | WHEN the Gate is opened, every Robot in the Zone shall Stop. |
+| State | WHILE \[state\], the \[system\] shall \[response\]. | WHILE an Emergency stop is in effect, the Robot shall accept no command except Resume. |
+| Unwanted | IF \[unwanted condition\], THEN the \[system\] shall \[response\]. | IF the Robot has not received a Heartbeat for 3 seconds, THEN the Robot shall Stop. |
+| Optional | WHERE \[feature is present\], the \[system\] shall \[response\]. | WHERE the Zone has a second Gate, the Robot shall treat either Gate opening as the Gate opening. |
+| Complex | Two or more of the keywords together. | WHILE carrying a Shelf, WHEN an obstacle is within 0.5 metres, the Robot shall Stop. |
+
+### 5.2 Rules for the text
+
+1. The text must have exactly one “shall”. Two responses are two requirements.
+2. The text must start with WHEN, WHILE, IF or WHERE, or, for the Always pattern, with a system’s name. An article may come first (The, A, An, Each, Every, All, No).
+3. Keywords should be written in capitals, so they can’t be confused with ordinary words.
+4. IF must have a THEN, and THEN must have an IF.
+5. The Pattern field should match the keywords in the text.
+6. Every capitalized word or phrase, other than a keyword or the article at the start, must be a glossary term. A term’s plain endings count as the term: Stop, Stops, Stopped, Stopping.
+7. Every number must have a unit. A percent sign counts as a unit. Common units are built in, and the Units header adds more.
+8. The text should name things again instead of using the pronouns it, its, they, them, their, this, these or those.
+9. The text should avoid words that can’t be tested, such as fast, quickly, easy, intuitive, smoothly, appropriate, as needed, where possible, real time and and/or. The checker’s watch list is the full list for version 0.1.
+10. A value nobody has settled yet goes in square brackets: `within [2] seconds`, `Source: [site safety officer]`.
+
+“That” is left off the pronoun list on purpose. Fixed rules can’t tell “that” as a pronoun from “that” starting a clause, so a reviewer checks it.
+
+## 6. Risk levels
+
+Match the precision of a requirement to what a wrong build would cost.
+
+| Risk | Examples | What the requirement needs |
+| --- | --- | --- |
+| Low | Colors, layout, wording on a screen | ID, Text, Pattern, Risk |
+| Medium | Money, personal data, customer trust, losing work | Low’s fields, plus Source and Verify |
+| High | Safety, security, anything a regulator checks | Medium’s fields, plus Why, and a row in the state table or `Table: none` with the reason |
+
+For high-risk behavior that depends on state, the state table is the clearest form: it shows, for each state and each event, what happens next.
+
+## 7. Open values
+
+An open value is honest about what isn’t settled. The checker lists every one as a question for the owner, with its requirement and field. A set with no open values is either finished or hiding its gaps, and a reviewer should know which.
+
+A bracketed number keeps its unit check: `within [2] seconds` passes, `within [2]` fails.
+
+## 8. Checker rules
+
+A checker for version 0.1 applies these rules and no others. The rules are fixed: no AI model takes part, so the same file always gets the same findings.
+
+| Rule | Severity | What it flags |
+| --- | --- | --- |
+| N00 | Error | A line the checker can’t read: not `Name: value`, a bad glossary line, a short table row, an unknown header |
+| N01 | Error | More or fewer than one “shall” |
+| N02 | Error | Text that starts with neither a keyword nor a system’s name. A warning when the keyword isn’t in capitals |
+| N03 | Error | IF with no THEN, or THEN with no IF |
+| N04 | Error or warning | An unknown Pattern name (error), or a Pattern that doesn’t match the keywords (warning) |
+| N05 | Warning | A watch-list word |
+| N06 | Warning | A pronoun from the list in section 5.2 |
+| N07 | Error | A capitalized word or phrase that isn’t a glossary term |
+| N08 | Error | A number with no unit |
+| N09 | Error | A Risk that isn’t Low, Medium or High, or a field that the risk needs is missing |
+| N10 | Error | A missing ID, or an ID used twice |
+| N11 | Error | A high-risk requirement in no state table row and with no `Table: none` reason |
+| N12 | Error | A table row with an unknown state, event or next state, a cell filled twice, a row naming a requirement that isn’t in the set, or a table with no States or Events |
+| N13 | Error | An empty cell in the state table |
+| N14 | Error | A state with no event that leads out of it |
+| N15 | Info | Every open value, as a question for the owner |
+| N16 | Warning | A Terms field naming something that isn’t a glossary term |
+
+### 8.1 Output
+
+Each finding is one line:
+
+```text
+FILE:LINE: RULE SEVERITY WHERE: MESSAGE
+robot_flawed.req:42: N03 error R40: IF with no THEN.
+```
+
+The last line counts errors, warnings and open values. A checker should exit with code 1 when there is an error and 0 otherwise, so it can run in a build. With `--json`, the reference checker prints the same findings as a list of objects.
+
+### 8.2 What the reference checker finds in the flawed example
+
+The repository’s `robot_flawed.req` plants at least one mistake for each rule from N01 to N16. The checker reports 16 errors, 7 warnings and 4 open values on it, including:
+
+- R5: two “shall”, the word “quickly” and the pronoun “it”
+- R40: IF with no THEN, and “Safety PLC” capitalized but not in the glossary
+- R41: “rest for 30” with no unit, a missing Verify field, and the ID used twice
+- The state table: a next state that isn’t a state, an empty cell, and states with no way out
+
+The clean example, `robot.req`, gets no errors, no warnings and 14 open values.
+
+## 9. What fixed rules can’t check
+
+A checker can’t tell whether a requirement is necessary, whether it says what the owner meant, whether two requirements conflict in meaning, or what the set leaves out beyond its state table. A clean result means the set is well formed, not that it is right. Those judgments need a person.
+
+## 10. Versions and change
+
+- A file states its version in the `Notation:` header, and a checker states which versions it reads.
+- A rule’s number is never reused for a different rule.
+- A new rule starts as a warning for at least one version before it can become an error, so existing sets don’t fail without notice.
+- Within a major version, a file that passes stays readable: fields can be added, never removed or renamed.
+
+## 11. Built for later tools
+
+The reference checker reads a file into a small model: the set, with its systems, glossary, units, states, events, table rows and requirements, each requirement with its fields and line numbers. Its findings come back as a list, each with a rule, a severity, a line and a message.
+
+Later tools can build on that model instead of reading the text again:
+
+- A **reconciler** could read several sets into one model, compare their terms and states, turn open values and empty cells into questions, and write the answers back into the notation.
+- A **compiler** could take a set that passes the checker and produce acceptance tests from each Verify field, then code that has to pass them.
+
+Neither is part of version 0.1.
+
+## 12. Open questions for the next version
+
+- **High-risk without a table:** version 0.1 lets a high-risk requirement skip the state table with `Table: none` and a reason, such as a speed limit that holds in every state. Keep that, or require a table row always?
+- **Watch list:** the list is a first cut. Which other words do teams misuse often enough to belong on it?
+
+## Sources
+
+- Alistair Mavin, Philip Wilkinson, Adrian Harwood and Mark Novak, [Easy Approach to Requirements Syntax (EARS)](https://research.manchester.ac.uk/en/publications/easy-approach-to-requirements-syntax-ears/), 17th IEEE International Requirements Engineering Conference (RE ‘09), 2009, pages 317 to 322.
