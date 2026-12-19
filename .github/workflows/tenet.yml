@@ -1,0 +1,37 @@
+name: Tenet checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check the example sets
+        run: |
+          for f in notation/examples/robot.tenet docs/examples/first_set.tenet compiler/examples/gate_robot.tenet; do
+            python notation/reqcheck.py "$f"
+          done
+
+      - name: Run the unit tests
+        run: |
+          python -m unittest discover -s notation/tests
+          python -m unittest discover -s reconciler/tests
+          python -m unittest discover -s compiler/tests
+          python -m unittest discover -s tools/tests
+
+      - name: Reconcile, compile and trace the example
+        run: |
+          mkdir -p /tmp/tenet-build
+          python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --out /tmp/tenet-build/merged.tenet
+          python notation/reqcheck.py /tmp/tenet-build/merged.tenet
+          python compiler/reqcompile.py /tmp/tenet-build/merged.tenet --out /tmp/tenet-build/build
+          python tools/trace_check.py compiler/examples/gate_robot.tenet compiler/examples/build --run --strict
