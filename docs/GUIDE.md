@@ -1,0 +1,124 @@
+# Getting started with the requirements notation
+
+Copyright (c) 2026 Peter Ajemba. Licensed under CC BY 4.0, like the spec:
+see `LICENSE-SPEC.md`.
+
+This guide takes about 15 minutes. You'll write three requirements for an
+invented smart door lock, check them, and turn them into acceptance tests.
+The full rules are in `notation/SPEC.md`.
+
+## Why a notation
+
+A person reading a vague requirement fills the gaps with what they think you
+meant. An agent fills them too, faster and with more confidence. The notation
+gives each requirement a fixed shape, so people and agents read it the same
+way and a program with fixed rules can check it. No AI model takes part in
+the checks, so the same file always gets the same findings.
+
+## 1. Start from what you'd normally write
+
+```text
+The lock should open quickly when it gets the right code.
+```
+
+Put it in a file with a header, then check it:
+
+```text
+Notation: 0.1
+System: Lock
+
+Glossary:
+  Lock: the smart lock on one front door.
+  Code: a 6-digit number that opens the Lock.
+
+ID: R2
+Text: The Lock should open quickly when it gets the right Code.
+Pattern: Event
+Risk: Medium
+```
+
+```
+python notation/reqcheck.py draft.req
+```
+
+```text
+draft.req:8: N09 error R2: missing Source, Verify (needed at risk Medium).
+draft.req:9: N01 error R2: 0 'shall' found; state the response with 'shall'.
+draft.req:9: N05 warning R2: 'quickly' can't be tested; give a number or a definition.
+draft.req:9: N06 warning R2: pronoun 'it'; name the thing again.
+draft.req:10: N04 warning R2: Pattern says Event but the text reads as Always.
+2 errors, 3 warnings, 0 open values
+```
+
+Each line says what to fix. None of it needs judgment: a program can find all
+of it, which leaves your reviewers free for the questions only people can
+answer.
+
+## 2. Fix it
+
+```text
+ID: R2
+Text: WHEN a correct Code is entered, the Lock shall unlock within [1] second.
+Pattern: Event
+Source: [Owner interview]
+Risk: Medium
+Verify: Test: enter a correct Code; the Lock unlocks within 1 second.
+```
+
+- **WHEN** marks the trigger. The five patterns (Always, WHEN, WHILE, IF and
+  THEN, WHERE) come from EARS, published by Alistair Mavin and colleagues in
+  2009.
+- **One "shall"** per requirement. Two responses are two requirements.
+- **A number with a unit** replaces "quickly".
+- **[Brackets]** mark a value nobody has settled yet. The checker lists each
+  one as a question for the owner, so open decisions can't hide.
+- **Risk** sets which fields you need. Low needs ID, Text, Pattern and Risk.
+  Medium adds Source and Verify. High adds Why, and a state table row or a
+  reason it needs none.
+
+## 3. Check a whole set
+
+`docs/examples/first_set.req` holds three requirements at three risk levels:
+
+```
+python notation/reqcheck.py docs/examples/first_set.req
+```
+
+```text
+0 errors, 0 warnings, 5 open values
+```
+
+A clean result means the set is well formed, not that it's right. Whether
+each requirement is needed, and whether it says what the owner meant, is
+still a reviewer's call.
+
+## 4. Merge sets from different people
+
+When two groups write requirements for the same system, the reconciler merges
+their sets, turns clashes and gaps into questions, and folds your answers back
+in:
+
+```
+python reconciler/reconcile.py reconciler/examples/safety_workshop.req reconciler/examples/product_workshop.req --render questions
+python reconciler/reconcile.py reconciler/examples/safety_workshop.req reconciler/examples/product_workshop.req --answers reconciler/examples/answers.txt --out merged.req
+```
+
+It can also render a set as plain text or as a state diagram.
+
+## 5. Turn requirements into tests
+
+```
+python compiler/reqcompile.py docs/examples/first_set.req --out build
+```
+
+The compiler writes one acceptance test per requirement, a steps file for a
+person or an agent to fill in, a Given, When and Then feature file, and a
+trace table. Requirements with open values compile to tests that fail on
+purpose until someone settles the value.
+
+## Where to go next
+
+- `notation/SPEC.md`: every rule, field and pattern.
+- `notation/examples/robot.req` and `robot_flawed.req`: a larger set, and one
+  that breaks every rule.
+- `CONTRIBUTING.md`: how to suggest a rule or report a problem.

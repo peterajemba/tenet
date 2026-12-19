@@ -39,7 +39,8 @@ python tools/trace_check.py merged.req build
    and the system are written.
 4. Trace every requirement to its tests.
 
-Each folder has its own README.
+Each folder has its own README. New to the notation? Start with
+`docs/GUIDE.md`.
 
 ## Tests
 
@@ -53,7 +54,8 @@ python -m unittest discover -s compiler/tests
 
 The code is released under the MIT License: see `LICENSE`.
 
-The notation's specification, `notation/SPEC.md`, is licensed under Creative
+The notation's specification, `notation/SPEC.md`, and the guide,
+`docs/GUIDE.md`, are licensed under Creative
 Commons Attribution 4.0 (CC BY 4.0): see `LICENSE-SPEC.md`. You may share and
 adapt it, including commercially, as long as you credit it.
 

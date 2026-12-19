@@ -1,0 +1,40 @@
+# Contributing
+
+Thank you for helping improve the notation and its tools.
+
+## Reporting a problem
+
+Open an issue with the smallest `.req` file that shows it, the command you
+ran, what you expected and what you got.
+
+## Suggesting a rule
+
+The checker's rules are fixed and must give the same answer every time, so a
+new rule needs:
+
+- the mistake it catches, with a short example that breaks it and one that
+  passes;
+- why a program can find it without judgment;
+- whether it should start as a warning (new rules do, for at least one
+  version, so existing sets don't fail without notice).
+
+Rule numbers are never reused.
+
+## Changing code
+
+- Python 3.10 or later, standard library only.
+- Add or update tests, and run all three suites before you send a change:
+
+```
+python -m unittest discover -s notation/tests
+python -m unittest discover -s reconciler/tests
+python -m unittest discover -s compiler/tests
+```
+
+- Example systems must be invented: no real company, product, person or data.
+
+## Licenses
+
+By contributing, you agree that code you contribute is released under the MIT
+License (`LICENSE`) and that changes to the spec or guide are released under
+CC BY 4.0 (`LICENSE-SPEC.md`).
