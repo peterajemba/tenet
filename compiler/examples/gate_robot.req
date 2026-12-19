@@ -1,0 +1,67 @@
+# Invented warehouse robot, small enough to build end to end.
+# Every system, person and number here is made up for teaching.
+
+Notation: 0.1
+System: Robot, Operator app
+
+Glossary:
+  Robot: one invented warehouse robot.
+  Gate: the only door into the Zone.
+  Zone: the fenced floor area where the Robot works.
+  Heartbeat: a signal the Operator app sends to the Robot every second.
+  Operator app: the tablet app that runs the Robot.
+  Stop: come to a full stop and hold position.
+  Resume: the command that lets a Stopped Robot move again.
+
+States: Moving, Stopped
+Events: Gate opens, Heartbeat lost 3 s, Resume pressed
+
+State table:
+  Moving | Gate opens | Stopped | R12
+  Moving | Heartbeat lost 3 s | Stopped | R8
+  Moving | Resume pressed | Same |
+  Stopped | Gate opens | Same | R12
+  Stopped | Heartbeat lost 3 s | Same | R8
+  Stopped | Resume pressed | Moving | R14 | only if the Gate is closed
+
+ID: R1
+Text: The Robot shall travel at no more than 1.5 metres per second.
+Pattern: Always
+Source: Safety workshop
+Why: People may be near the fence line of the Zone.
+Risk: High
+Table: none, the speed limit holds in every state
+Verify: Test: command full speed and measure the top speed.
+
+ID: R8
+Text: IF the Robot has not received a Heartbeat for 3 seconds, THEN the
+  Robot shall Stop.
+Pattern: Unwanted
+Source: Safety workshop
+Why: A Robot that can't hear the Operator app must not keep moving.
+Risk: High
+Verify: Test: stop the Heartbeat during a run.
+
+ID: R12
+Text: WHEN the Gate is opened, the Robot shall Stop.
+Pattern: Event
+Source: Safety workshop
+Why: People enter the Zone only through the Gate.
+Risk: High
+Verify: Test: open the Gate during a run.
+
+ID: R14
+Text: WHILE the Gate is open, the Robot shall ignore Resume.
+Pattern: State
+Source: Safety workshop
+Why: Only a closed Gate makes it safe to move again.
+Risk: High
+Verify: Test: press Resume with the Gate open.
+
+ID: R20
+Text: WHEN the Robot Stops, the Operator app shall show the reason for the
+  Stop.
+Pattern: Event
+Source: Product workshop
+Risk: Medium
+Verify: Test: open the Gate during a run and read the Operator app.
