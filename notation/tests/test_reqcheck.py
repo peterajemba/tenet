@@ -1,0 +1,219 @@
+"""Tests for the notation checker: one or more for each rule.
+
+Run from the repository root:
+
+    python -m unittest discover -s notation/tests -v
+"""
+import os
+import subprocess
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+NOTATION = os.path.dirname(HERE)
+sys.path.insert(0, NOTATION)
+
+import reqcheck  # noqa: E402
+
+HEADER = """Notation: 0.1
+System: Robot
+
+Glossary:
+  Robot: one warehouse robot.
+  Gate: the only door into the Zone.
+  Zone: the fenced work area.
+  Stop: come to a full stop and hold position.
+"""
+
+
+def req(text, pattern="Event", risk="Low", extra="", rid="R1"):
+    return f"\nID: {rid}\nText: {text}\nPattern: {pattern}\nRisk: {risk}\n{extra}"
+
+
+def rules(text, severity=None):
+    found = reqcheck.check_text(HEADER + text)
+    return [f.rule for f in found if severity is None or f.severity == severity]
+
+
+GOOD = "WHEN the Gate is opened, every Robot in the Zone shall Stop."
+
+
+class CleanExamples(unittest.TestCase):
+
+    def test_good_requirement_has_no_findings(self):
+        self.assertEqual(rules(req(GOOD)), [])
+
+    def test_robot_example_has_only_open_values(self):
+        with open(os.path.join(NOTATION, "examples", "robot.req"), encoding="utf-8") as f:
+            found = reqcheck.check_text(f.read())
+        self.assertTrue(found)
+        self.assertEqual({x.rule for x in found}, {"N15"})
+
+    def test_flawed_example_trips_every_rule_but_n00(self):
+        with open(os.path.join(NOTATION, "examples", "robot_flawed.req"), encoding="utf-8") as f:
+            found = {x.rule for x in reqcheck.check_text(f.read())}
+        expected = {f"N{n:02d}" for n in range(1, 17)}
+        self.assertEqual(found, expected)
+
+
+class TextRules(unittest.TestCase):
+
+    def test_n01_two_shalls(self):
+        self.assertIn("N01", rules(req("WHEN the Gate is opened, the Robot shall Stop and shall beep.")))
+
+    def test_n01_no_shall(self):
+        self.assertIn("N01", rules(req("WHEN the Gate is opened, the Robot will Stop.")))
+
+    def test_n02_wrong_start(self):
+        self.assertIn("N02", rules(req("Robots in the Zone shall Stop.", pattern="Always")))
+
+    def test_n02_lowercase_keyword_is_a_warning(self):
+        found = reqcheck.check_text(HEADER + req("when the Gate is opened, the Robot shall Stop."))
+        self.assertIn(("N02", "warning"), [(f.rule, f.severity) for f in found])
+
+    def test_n02_always_pattern_may_start_with_the_system(self):
+        self.assertNotIn("N02", rules(req("The Robot shall carry one load at a time.", pattern="Always")))
+
+    def test_n03_if_without_then(self):
+        self.assertIn("N03", rules(req("IF the Gate jams, the Robot shall Stop.", pattern="Unwanted")))
+
+    def test_n03_if_with_then_is_fine(self):
+        self.assertNotIn("N03", rules(req("IF the Gate jams, THEN the Robot shall Stop.", pattern="Unwanted")))
+
+    def test_n04_pattern_mismatch(self):
+        self.assertIn("N04", rules(req(GOOD, pattern="State")))
+
+    def test_n04_complex_pattern(self):
+        text = "WHILE the Gate is open, WHEN a load is lifted, the Robot shall Stop."
+        self.assertNotIn("N04", rules(req(text, pattern="Complex")))
+
+    def test_n04_unknown_pattern_name(self):
+        self.assertIn("N04", rules(req(GOOD, pattern="Trigger"), severity="error"))
+
+    def test_n05_watch_list(self):
+        self.assertIn("N05", rules(req("WHEN the Gate is opened, the Robot shall Stop quickly.")))
+
+    def test_n05_multi_word_phrase(self):
+        self.assertIn("N05", rules(req("WHEN the Gate is opened, the Robot shall Stop where possible.")))
+
+    def test_n06_pronoun(self):
+        self.assertIn("N06", rules(req("WHEN the Gate is opened, it shall Stop.")))
+
+    def test_n07_unknown_capitalized_term(self):
+        found = reqcheck.check_text(HEADER + req("IF the Safety PLC fails, THEN the Robot shall Stop.",
+                                                 pattern="Unwanted"))
+        messages = [f.message for f in found if f.rule == "N07"]
+        self.assertEqual(messages, ["'Safety PLC' is capitalized but isn't in the glossary."])
+
+    def test_n07_glossary_term_inflections_are_known(self):
+        self.assertNotIn("N07", rules(req("WHEN a Gate is opened, all Robots shall remain Stopped.")))
+
+    def test_n08_number_without_unit(self):
+        self.assertIn("N08", rules(req("WHEN the Gate is opened, the Robot shall Stop within 2.")))
+
+    def test_n08_number_with_unit_or_percent(self):
+        text = "WHEN the Gate is opened, the Robot shall Stop within 2 seconds at 50% load."
+        self.assertNotIn("N08", rules(req(text)))
+
+    def test_n08_open_number_in_brackets_keeps_its_unit_check(self):
+        self.assertNotIn("N08", rules(req("WHEN the Gate is opened, the Robot shall Stop within [2] seconds.")))
+        self.assertIn("N08", rules(req("WHEN the Gate is opened, the Robot shall Stop within [2].")))
+
+    def test_n08_custom_unit_from_header(self):
+        text = "WHEN the Gate is opened, the Robot shall drop no more than 1 crate."
+        self.assertIn("N08", rules(req(text)))
+        found = reqcheck.check_text(HEADER + "Units: crate, crates\n" + req(text))
+        self.assertNotIn("N08", [f.rule for f in found])
+
+
+class FieldRules(unittest.TestCase):
+
+    def test_n09_medium_needs_source_and_verify(self):
+        self.assertIn("N09", rules(req(GOOD, risk="Medium")))
+        extra = "Source: workshop\nVerify: Test: open the Gate.\n"
+        self.assertNotIn("N09", rules(req(GOOD, risk="Medium", extra=extra)))
+
+    def test_n09_high_also_needs_why(self):
+        extra = "Source: workshop\nVerify: Test: open the Gate.\nTable: none, no states here\n"
+        self.assertIn("N09", rules(req(GOOD, risk="High", extra=extra)))
+
+    def test_n09_unknown_risk(self):
+        self.assertIn("N09", rules(req(GOOD, risk="Severe")))
+
+    def test_n10_duplicate_id(self):
+        self.assertIn("N10", rules(req(GOOD) + req(GOOD)))
+
+    def test_n16_terms_not_in_glossary(self):
+        self.assertIn("N16", rules(req(GOOD, extra="Terms: Gate, Forklift\n")))
+
+    def test_continuation_lines_join_the_text(self):
+        rs = reqcheck.parse(HEADER + "\nID: R1\nText: WHEN the Gate is opened,\n  every Robot shall Stop.\n")
+        self.assertEqual(rs.requirements[0].get("Text"),
+                         "WHEN the Gate is opened, every Robot shall Stop.")
+
+
+TABLE = """States: Moving, Stopped
+Events: Gate opens, Resume pressed
+
+State table:
+  Moving | Gate opens | Stopped | R1
+  Moving | Resume pressed | Same |
+  Stopped | Gate opens | Same | R1
+  Stopped | Resume pressed | Moving |
+"""
+
+HIGH = "Source: workshop\nWhy: people enter by the Gate.\nVerify: Test: open the Gate.\n"
+
+
+class TableRules(unittest.TestCase):
+
+    def test_complete_table_is_clean(self):
+        self.assertEqual(rules(TABLE + req(GOOD, risk="High", extra=HIGH)), [])
+
+    def test_n11_high_risk_not_in_table(self):
+        self.assertIn("N11", rules(req(GOOD, risk="High", extra=HIGH)))
+
+    def test_n11_table_none_with_reason(self):
+        extra = HIGH + "Table: none, this behavior has no states\n"
+        self.assertNotIn("N11", rules(req(GOOD, risk="High", extra=extra)))
+
+    def test_n12_unknown_next_state(self):
+        bad = TABLE.replace("Moving | Gate opens | Stopped", "Moving | Gate opens | Parked")
+        self.assertIn("N12", rules(bad + req(GOOD, risk="High", extra=HIGH)))
+
+    def test_n12_row_names_unknown_requirement(self):
+        bad = TABLE.replace("Stopped | Gate opens | Same | R1", "Stopped | Gate opens | Same | R9")
+        self.assertIn("N12", rules(bad + req(GOOD, risk="High", extra=HIGH)))
+
+    def test_n13_empty_cell(self):
+        bad = TABLE.replace("  Stopped | Resume pressed | Moving |\n", "")
+        self.assertIn("N13", rules(bad + req(GOOD, risk="High", extra=HIGH)))
+
+    def test_n14_no_way_out(self):
+        bad = TABLE.replace("Stopped | Resume pressed | Moving", "Stopped | Resume pressed | Same")
+        self.assertIn("N14", rules(bad + req(GOOD, risk="High", extra=HIGH)))
+
+    def test_n15_open_values_listed(self):
+        bad = TABLE.replace("Moving | Resume pressed | Same", "Moving | Resume pressed | [owner]")
+        found = reqcheck.check_text(HEADER + bad + req(GOOD, risk="High", extra=HIGH))
+        self.assertEqual([f.severity for f in found if f.rule == "N15"], ["info"])
+
+
+class CommandLine(unittest.TestCase):
+
+    def run_cli(self, name):
+        path = os.path.join(NOTATION, "examples", name)
+        return subprocess.run([sys.executable, os.path.join(NOTATION, "reqcheck.py"), path],
+                              capture_output=True, text=True)
+
+    def test_exit_code_zero_without_errors(self):
+        result = self.run_cli("robot.req")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("0 errors, 0 warnings", result.stdout)
+
+    def test_exit_code_one_with_errors(self):
+        self.assertEqual(self.run_cli("robot_flawed.req").returncode, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
