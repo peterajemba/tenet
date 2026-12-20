@@ -4,7 +4,7 @@
 
 Tenet Spec is an open requirements language and a deterministic toolchain for writing clear, verifiable specifications that people and coding agents read the same way. **No AI model takes part in checking, reconciling, or compiling**, so the same input always gives the exact same result.
 
-Each tenet pairs one exact behavior with the check that shows it holds. The tools check a set of tenets against 16 fixed rules, reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
+Each tenet pairs one exact behavior with the check that shows it holds. The tools check a set of tenets against 17 fixed rules, reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
 
 > **Status:** early public release, version 0.1. The syntax and rules are open for feedback.
 
@@ -60,7 +60,7 @@ It has limits worth knowing. The reconciler finds clashes between requirements t
 
 | Folder | Tool | What it does |
 | :--- | :--- | :--- |
-| `notation/` | `SPEC.md`, `reqcheck.py` | Tenet's specification, and a checker that applies it: checks a set of tenets against 16 fixed rules and lists every open value as a question |
+| `notation/` | `SPEC.md`, `reqcheck.py` | Tenet's specification, and a checker that applies it: checks a set of tenets against 17 fixed rules and lists every open value as a question |
 | `reconciler/` | `reconcile.py` | Merges several sets into one, turns gaps and clashes into questions, folds in answers, and renders the set as text, notation, or a state diagram, with scores |
 | `compiler/` | `reqcompile.py` | Turns a checked set into acceptance tests, with steps for a person or an agent to write, a Given/When/Then feature file, and a trace table |
 | `tools/` | `trace_check.py` | Traces requirement IDs to tests in both directions. With `--strict` it fails a build when a requirement has no test or a test fails |
@@ -72,7 +72,7 @@ Every example system is invented for teaching: no real company, product, person,
 Python 3.10 or later. Everything uses the standard library, so there's nothing to install. Run from the repository root. The commands write to a `tmp_build` folder, which git ignores, so your working tree stays clean. On Windows, put each command on one line.
 
 ```bash
-# 1. Check a set against the 16 fixed rules
+# 1. Check a set against the 17 fixed rules
 python notation/reqcheck.py notation/examples/robot.tenet
 
 # 2. Reconcile two teams' sets, folding in the owner's answers
