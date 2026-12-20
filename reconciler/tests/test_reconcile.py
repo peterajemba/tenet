@@ -258,6 +258,13 @@ class AskLoop(unittest.TestCase):
         self.assertIn("ID: R20", merged)
         self.assertNotIn("ID: R4\n", merged)
 
+    def test_command_line_makes_the_output_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "new", "folder", "merged.tenet")
+            reconcile.main(example_paths() + [
+                "--answers", os.path.join(EXAMPLES, "answers.txt"), "--out", out, "--render", "scores"])
+            self.assertTrue(os.path.exists(out))
+
 
 if __name__ == "__main__":
     unittest.main()

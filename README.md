@@ -1,19 +1,12 @@
-# Tenet
+# Tenet Spec
 
 *What must hold, written so it can be checked.*
 
-Tenet is an open requirements language and a deterministic toolchain for
-writing clear, verifiable specifications that people and coding agents read
-the same way. **No AI model takes part in checking, reconciling or
-compiling**, so the same input always gives the same result.
+Tenet Spec is an open requirements language and a deterministic toolchain for writing clear, verifiable specifications that people and coding agents read the same way. **No AI model takes part in checking, reconciling, or compiling**, so the same input always gives the exact same result.
 
-Each tenet pairs one exact behavior with the check that shows it holds. The
-tools check a set of tenets against 16 fixed rules, reconcile sets written by
-different teams into explicit questions, and compile settled sets into
-acceptance tests and a trace table.
+Each tenet pairs one exact behavior with the check that shows it holds. The tools check a set of tenets against 16 fixed rules, reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
 
-> **Status:** early public release, version 0.1. The syntax and rules are
-> open for feedback.
+> **Status:** early public release, version 0.1. The syntax and rules are open for feedback.
 
 ## What a Tenet workflow catches
 
@@ -43,69 +36,74 @@ Text: WHEN the Gate is opened, the Robot shall finish the current Shelf move.
   3. R4 wins
 ```
 
-The answer goes in a plain answers file (`overlap:R12+R4 = R12 wins`), which
-becomes the record of the decision. On this example the reconciler raises 10
-such questions. Once they're answered, `reqcompile.py` turns the settled set
-into acceptance tests, a Given, When and Then feature file and a trace table.
+The answer goes in a plain answers file (`overlap:R12+R4 = R12 wins`), which becomes the record of the decision. On this example the reconciler raises 10 such questions. Once they're answered, `reqcompile.py` turns the settled set into acceptance tests, a Given/When/Then feature file, and a trace table:
+
+```gherkin
+@R12 @High
+Scenario: R12 WHEN the Gate is opened, every Robot in the Zone shall Stop.
+  When the Gate is opened
+  Then every Robot in the Zone shall Stop
+```
+
+```text
+| ID  | Risk | Tests                                                                                    | Verify                                               |
+| R12 | High | test_R12_the_gate_is_opened, test_R12_table_moving_gate_opens, test_R12_table_stopped_gate_opens | Test: open the Gate during a run; every Robot Stops. |
+```
 
 ## Where Tenet fits
 
-Tenet sits between a product document and the code. It is stricter than
-prose, so people and agents can't read a requirement two ways, and lighter
-than formal methods, so it needs no special training. It builds on the EARS
-patterns for requirement text, and it writes Gherkin feature files rather
-than replacing them.
+Tenet sits between a product document and the code. It is stricter than prose, so people and agents can't read a requirement two ways, and lighter than formal methods, so it needs no special training. It builds on the EARS patterns for requirement text, and it writes Gherkin feature files rather than replacing them.
 
-It has limits worth knowing. The reconciler finds clashes between
-requirements that use the same words for the same trigger, not ones worded
-differently. A clean check means a set is well formed, not that it is right:
-whether a requirement is needed, and whether it says what the owner meant,
-still takes a person.
+It has limits worth knowing. The reconciler finds clashes between requirements that use the same words for the same trigger, not ones worded differently. A clean check means a set is well formed, not that it is right: whether a requirement is needed, and whether it says what the owner meant, still takes a person.
 
 ## What's here
 
 | Folder | Tool | What it does |
 | :--- | :--- | :--- |
 | `notation/` | `SPEC.md`, `reqcheck.py` | Tenet's specification, and a checker that applies it: checks a set of tenets against 16 fixed rules and lists every open value as a question |
-| `reconciler/` | `reconcile.py` | Merges several sets into one, turns gaps and clashes into questions, folds in answers, and renders the set as text, notation or a state diagram, with scores |
-| `compiler/` | `reqcompile.py` | Turns a checked set into acceptance tests, with steps for a person or an agent to write, a Given, When and Then feature file and a trace table |
+| `reconciler/` | `reconcile.py` | Merges several sets into one, turns gaps and clashes into questions, folds in answers, and renders the set as text, notation, or a state diagram, with scores |
+| `compiler/` | `reqcompile.py` | Turns a checked set into acceptance tests, with steps for a person or an agent to write, a Given/When/Then feature file, and a trace table |
 | `tools/` | `trace_check.py` | Traces requirement IDs to tests in both directions. With `--strict` it fails a build when a requirement has no test or a test fails |
 
-Every example system is invented for teaching: no real company, product,
-person or data.
+Every example system is invented for teaching: no real company, product, person, or data.
 
 ## Quick start
 
-Python 3.10 or later. Everything uses the standard library, so there's
-nothing to install. Run from the repository root. The commands write to a
-temporary folder, so your working tree stays clean.
+Python 3.10 or later. Everything uses the standard library, so there's nothing to install. Run from the repository root. The commands write to a `tmp_build` folder, which git ignores, so your working tree stays clean. On Windows, put each command on one line.
 
 ```bash
 # 1. Check a set against the 16 fixed rules
 python notation/reqcheck.py notation/examples/robot.tenet
 
 # 2. Reconcile two teams' sets, folding in the owner's answers
-mkdir -p /tmp/tenet-build
 python reconciler/reconcile.py \
   reconciler/examples/safety_workshop.tenet \
   reconciler/examples/product_workshop.tenet \
   --answers reconciler/examples/answers.txt \
-  --out /tmp/tenet-build/merged.tenet
+  --out tmp_build/merged.tenet
 
 # 3. Compile the settled set into acceptance tests and a trace table
-python compiler/reqcompile.py /tmp/tenet-build/merged.tenet --out /tmp/tenet-build/build
+python compiler/reqcompile.py tmp_build/merged.tenet --out tmp_build/build
 
 # 4. Trace requirements to tests; --strict fails if a requirement has no test
-python tools/trace_check.py /tmp/tenet-build/merged.tenet /tmp/tenet-build/build --strict
+python tools/trace_check.py tmp_build/merged.tenet tmp_build/build --strict
 ```
 
-The compiled tests fail until someone writes their steps. That's the right
-start for acceptance tests. `compiler/examples/build/` shows a set with its
-steps written and every test passing.
+When a requirement has no test, `trace_check.py --strict` says so and exits with code 1, so CI can block the merge:
 
-Each folder has its own README. New to Tenet? Start with
-[`docs/GUIDE.md`](docs/GUIDE.md). Coding agents should read
-[`AGENTS.md`](AGENTS.md).
+```text
+Requirements with no test: R12
+...
+Strict check: FAILED
+```
+
+The compiled tests fail until someone writes their steps. That's the right start for acceptance tests. `compiler/examples/build/` shows a set with its steps written and every test passing.
+
+Each folder has its own README. New to Tenet? Start with [`docs/GUIDE.md`](docs/GUIDE.md).
+
+### For coding agents
+
+Coding agents should read [`AGENTS.md`](AGENTS.md) before touching `.tenet` files: agents may propose requirement edits or draft answers in `answers.txt` for the owner to approve, but must never silence `reqcheck.py` rules, assume answers to open questions, or hand-edit trace IDs.
 
 ## Tests
 
@@ -118,25 +116,17 @@ python -m unittest discover -s tools/tests
 
 ## Contributing
 
-The most useful contributions are example sets for new domains (sign-in and
-retries, offline sync, billing and rounding, robotics, safety-critical
-workflows) and edge-case tests for the checker's rules. See
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+The most useful contributions are example sets for new domains (sign-in and retries, offline sync, billing and rounding, robotics, safety-critical workflows) and edge-case tests for the checker's rules. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## License and commercial use
 
 - **Code:** MIT License, see [`LICENSE`](LICENSE).
-- **Specification and guide** (`notation/SPEC.md`, `docs/GUIDE.md`):
-  Creative Commons Attribution 4.0 (CC BY 4.0), see
-  [`LICENSE-SPEC.md`](LICENSE-SPEC.md).
+- **Specification and guide** (`notation/SPEC.md`, `docs/GUIDE.md`): Creative Commons Attribution 4.0 (CC BY 4.0), see [`LICENSE-SPEC.md`](LICENSE-SPEC.md).
 
-**Can my company use this?** Yes. You can use Tenet commercially, and your
-own `.tenet` files stay yours: nothing in either license reaches them. Credit
-the specification only when you share or adapt `SPEC.md` or `GUIDE.md`.
+**Can my company use this?** Yes. You can use Tenet commercially, and your own `.tenet` files stay yours: nothing in either license reaches them. Credit the specification only when you share or adapt `SPEC.md` or `GUIDE.md`.
 
 ## How to credit
 
 > Tenet Spec, version 0.1, by Peter Ajemba, licensed under CC BY 4.0.
 
-`CITATION.cff` gives the same credit in a form GitHub and reference managers
-read.
+`CITATION.cff` gives the same credit in a form GitHub and reference managers read.

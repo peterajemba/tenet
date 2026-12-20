@@ -9,15 +9,20 @@ Tenet):
 2. **Surface open questions.** If `reqcheck.py` lists open values, or
    `reconcile.py` lists questions, stop and ask the person who owns the
    requirements. Don't pick a default, and don't fill in a bracketed value
-   yourself.
-3. **Compile before you implement.** Run
+   yourself. You may propose requirement edits, and you may draft answers in
+   `answers.txt` with a comment line saying they are proposed, but the owner
+   approves each one before it is used.
+3. **Never silence a rule.** Don't change the checker, its watch list or a
+   file's fields to make a finding go away. Fix the requirement, or ask.
+4. **Compile before you implement.** Run
    `python compiler/reqcompile.py SET.tenet --out build` to get the acceptance
    tests and the steps they call.
-4. **Edit the steps file, never the compiled tests.** The tests belong to the
+5. **Edit the steps file, never the compiled tests.** The tests belong to the
    requirements and are rebuilt every time the set changes. Write behavior in
    the steps file; the compiler only adds stubs there and never changes a step
-   you wrote.
-5. **Check the trace before you finish.** Run
+   you wrote. Never hand-edit trace IDs: the requirement IDs in test names and
+   Covers lines come from the set, and change only when the set changes.
+6. **Check the trace before you finish.** Run
    `python tools/trace_check.py SET.tenet build --run --strict` and make sure
    every requirement has a passing test. Report any test that serves no
    requirement, since it is behavior nobody asked for or a missing requirement.
