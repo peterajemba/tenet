@@ -1,5 +1,7 @@
 # Tenet Spec
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25434621.svg)](https://doi.org/10.5281/zenodo.25434621)
+
 *What must hold, written so it can be checked.*
 
 Tenet Spec is an open requirements language and a deterministic toolchain for writing clear, verifiable specifications that people and coding agents read the same way. **No AI model takes part in checking, reconciling, or compiling**, so the same input always gives the exact same result.
@@ -129,4 +131,4 @@ The most useful contributions are example sets for new domains (sign-in and retr
 
 > Tenet Spec, version 0.1, by Peter Ajemba, licensed under CC BY 4.0.
 
-`CITATION.cff` gives the same credit in a form GitHub and reference managers read.
+`CITATION.cff` gives the same credit in a form GitHub and reference managers read. Version 0.1 is archived on Zenodo with the DOI [10.5281/zenodo.25434621](https://doi.org/10.5281/zenodo.25434621).
