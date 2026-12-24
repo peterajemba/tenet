@@ -112,11 +112,13 @@ class RequirementSet:
     guards: dict = field(default_factory=dict)        # 0.2: event -> (expression text, line)
     priorities: dict = field(default_factory=dict)    # 0.2: state -> ([events, first wins], line)
     priority_repeats: list = field(default_factory=list)  # 0.3: (state, line, first line) for a second line
+    input_rules: list = field(default_factory=list)   # 0.4 draft: (condition text, line), each true on every step
 
 
 # ---------------------------------------------------------------- parsing
 
-HEADER_LISTS = ("Glossary", "Units", "States", "Events", "State table", "Inputs", "Guards", "Priorities")
+HEADER_LISTS = ("Glossary", "Units", "States", "Events", "State table", "Inputs", "Guards", "Priorities",
+                "Input rules")
 FIELD = re.compile(r"^([A-Z][A-Za-z ]*?):\s?(.*)$")
 
 
@@ -151,6 +153,8 @@ def parse(text):
                 target = {"Units": rs.units, "States": rs.states, "Events": rs.events,
                           "Inputs": rs.inputs}[section]
                 target.extend(_split_list(body))
+            elif section == "Input rules":
+                rs.input_rules.append((body, number))
             elif section in ("Guards", "Priorities"):
                 if ":" not in body:
                     what = "'Event: condition'" if section == "Guards" else "'State: Event > Event'"
@@ -207,6 +211,8 @@ def parse(text):
             section = None
         elif name in HEADER_LISTS:
             section = name
+            if value and name == "Input rules":
+                rs.input_rules.append((value, number))
             if value and name in ("Units", "States", "Events", "Inputs"):
                 {"Units": rs.units, "States": rs.states, "Events": rs.events,
                  "Inputs": rs.inputs}[name].extend(_split_list(value))
@@ -340,14 +346,56 @@ def eval_guard(tree, values):
     return eval_guard(tree[1], values) or eval_guard(tree[2], values)
 
 
-def _witness(a, b):
-    """An assignment of the inputs that makes both guards true, or None.
-    Returns 'too many' when the pair uses more inputs than MAX_GUARD_INPUTS."""
-    names = sorted(guard_names(a) | guard_names(b))
+def _with_rules(names, rules):
+    """The names, plus every input of the input rules that touch them, directly or
+    through another rule; and those rules. A rule that touches none can't change
+    which assignments of the names are possible, unless the rules can never hold."""
+    names, used = set(names), []
+    changed = True
+    while changed:
+        changed = False
+        for tree in rules:
+            if tree not in used and guard_names(tree) & names:
+                used.append(tree)
+                names |= guard_names(tree)
+                changed = True
+    return sorted(names), used
+
+
+def _assignments(names, rules=()):
+    """Every assignment of the names that the input rules allow, as dicts, or 'too many'
+    when the names and the rules that touch them use more than MAX_GUARD_INPUTS inputs."""
+    names, used = _with_rules(names, rules)
     if len(names) > MAX_GUARD_INPUTS:
         return "too many"
+    out = []
     for n in range(2 ** len(names)):
         values = {name: bool(n >> i & 1) for i, name in enumerate(names)}
+        if all(eval_guard(t, values) for t in used):
+            out.append(values)
+    return out
+
+
+def rule_trees(rs):
+    """The input rules that can be read and use only known inputs."""
+    trees = []
+    for text, _ in rs.input_rules:
+        try:
+            tree = parse_guard(text)
+        except ValueError:
+            continue
+        if not guard_names(tree) - set(rs.inputs):
+            trees.append(tree)
+    return trees
+
+
+def _witness(a, b, rules=()):
+    """An assignment of the inputs that makes both guards true and keeps the input
+    rules, or None. Returns 'too many' when there are more inputs than MAX_GUARD_INPUTS."""
+    found = _assignments(guard_names(a) | guard_names(b), rules)
+    if found == "too many":
+        return "too many"
+    for values in found:
         if eval_guard(a, values) and eval_guard(b, values):
             return values
     return None
@@ -391,6 +439,7 @@ def _check_guards(rs, add):
         add(Finding("N19", "warning", line, state,
                     f"a second priority line for {state}; the first, on line {first}, is the one "
                     "that counts. Put the order on one line."))
+    rules = _check_input_rules(rs, add)
     if not rs.guards:
         return
     for event in rs.events:
@@ -401,7 +450,7 @@ def _check_guards(rs, add):
     for row in rs.table:
         if row.next != "n/a" or row.event not in trees:
             continue
-        w = _witness(trees[row.event], trees[row.event])
+        w = _witness(trees[row.event], trees[row.event], rules)
         if w == "too many":
             continue
         if w is not None:
@@ -412,7 +461,37 @@ def _check_guards(rs, add):
                         "or narrow the guard so the event can't happen here."))
 
     for state in rs.states:
-        _check_state_steps(rs, state, trees, add)
+        _check_state_steps(rs, state, trees, add, rules)
+
+
+def _check_input_rules(rs, add):
+    """N00 for input rules that can't be read; N21 when the rules can't all hold.
+    Returns the rules that can be read, as trees."""
+    if not rs.input_rules:
+        return []
+    if not rs.inputs:
+        add(Finding("N00", "error", rs.header_lines.get("Input rules", 1), "Input rules",
+                    "input rules need an Inputs header."))
+        return []
+    trees = []
+    for text, line in rs.input_rules:
+        try:
+            tree = parse_guard(text)
+        except ValueError as e:
+            add(Finding("N00", "error", line, "Input rules", f"the input rule can't be read: {e}."))
+            continue
+        unknown = sorted(guard_names(tree) - set(rs.inputs))
+        if unknown:
+            add(Finding("N00", "error", line, "Input rules",
+                        f"the input rule uses {', '.join(unknown)}, which isn't in Inputs."))
+            continue
+        trees.append(tree)
+    names = set().union(*[guard_names(t) for t in trees]) if trees else set()
+    if trees and len(names) <= MAX_GUARD_INPUTS and _assignments(names, trees) == []:
+        add(Finding("N21", "warning", rs.header_lines.get("Input rules", 1), "Input rules",
+                    "the input rules can't all hold at once, so no step is possible. "
+                    "Check each rule against the others."))
+    return trees
 
 
 def _target(row):
@@ -437,7 +516,7 @@ def _clash_finding(state, a, b, values):
                    f"when {_shown(values)}. Say which wins under Priorities, or narrow a guard.")
 
 
-def _check_state_steps(rs, state, trees, add):
+def _check_state_steps(rs, state, trees, add, rules=()):
     """N17 for one state. Version 0.4 (proposed) checks each step exactly: it tries every
     assignment of the inputs the state's guards use, and reports two rows only when both
     events hold, no holding event beats either, and they lead to different next states.
@@ -446,9 +525,10 @@ def _check_state_steps(rs, state, trees, add):
     rows = [r for r in rs.table if r.state == state and r.event in trees and r.next != "n/a"]
     definite = [r for r in rows if not BRACKET.fullmatch(r.next)]
     order = rs.priorities.get(state, ([], 0))[0]
-    names = sorted(set().union(*[guard_names(trees[r.event]) for r in rows])) if rows else []
-    if len(names) > MAX_GUARD_INPUTS:
-        _check_state_pairs(state, definite, order, trees, add)
+    names = set().union(*[guard_names(trees[r.event]) for r in rows]) if rows else set()
+    steps = _assignments(names, rules)
+    if steps == "too many":
+        _check_state_pairs(state, definite, order, trees, add, rules)
         return
     found = {}
     pairs = [(a, b) for i, a in enumerate(definite) for b in definite[i + 1:]
@@ -456,8 +536,7 @@ def _check_state_steps(rs, state, trees, add):
              and not _beats(order, b.event, a.event)]
     if not pairs:
         return
-    for n in range(2 ** len(names)):
-        values = {name: bool(n >> i & 1) for i, name in enumerate(names)}
+    for values in steps:
         hold = {r.event for r in rows if eval_guard(trees[r.event], values)}
         top = {e for e in hold if not any(_beats(order, o, e) for o in hold)}
         for a, b in pairs:
@@ -470,7 +549,7 @@ def _check_state_steps(rs, state, trees, add):
             add(_clash_finding(state, *found[(a.line, b.line)]))
 
 
-def _check_state_pairs(state, definite, order, trees, add):
+def _check_state_pairs(state, definite, order, trees, add, rules=()):
     """N17 as version 0.2 checks it: one pair of rows at a time, ignoring third events."""
     for i, a in enumerate(definite):
         for b in definite[i + 1:]:
@@ -478,7 +557,7 @@ def _check_state_pairs(state, definite, order, trees, add):
                 continue
             if a.event in order and b.event in order:
                 continue
-            w = _witness(trees[a.event], trees[b.event])
+            w = _witness(trees[a.event], trees[b.event], rules)
             if w == "too many":
                 add(Finding("N17", "warning", b.line, f"{state} | {a.event} + {b.event}",
                             f"the two guards use more than {MAX_GUARD_INPUTS} inputs; "
@@ -526,8 +605,9 @@ def ambiguity(rs):
         out["reason"] = f"{', '.join(missing)} {'has' if len(missing) == 1 else 'have'} no readable guard"
         return out
     total = 0.0
+    rules = rule_trees(rs)
     for state in rs.states:
-        n, why = _state_outcomes(rs, state, trees)
+        n, why = _state_outcomes(rs, state, trees, rules)
         if n is None:
             out["not_computed"][state] = why
             continue
@@ -539,20 +619,19 @@ def ambiguity(rs):
     return out
 
 
-def _state_outcomes(rs, state, trees):
+def _state_outcomes(rs, state, trees, rules=()):
     """The number of different behaviours one state's steps can have, or (None, why)."""
     import itertools
     rows = [r for r in rs.table if r.state == state and r.event in trees and r.next != "n/a"]
     if not rows:
         return 1, None
     order = rs.priorities.get(state, ([], 0))[0]
-    names = sorted(set().union(*[guard_names(trees[r.event]) for r in rows]))
-    if len(names) > MAX_GUARD_INPUTS:
+    steps = _assignments(set().union(*[guard_names(trees[r.event]) for r in rows]), rules)
+    if steps == "too many":
         return None, f"its guards use more than {MAX_GUARD_INPUTS} inputs"
     by_event = {r.event: r for r in rows}
     tops = []
-    for n in range(2 ** len(names)):
-        values = {name: bool(n >> i & 1) for i, name in enumerate(names)}
+    for values in steps:
         hold = [r.event for r in rows if eval_guard(trees[r.event], values)]
         tops.append(tuple(e for e in hold if not any(_beats(order, o, e) for o in hold)))
     # Only the order of events that tie at the top of some step matters.
@@ -737,8 +816,8 @@ def check(rs):
     if rs.table or rs.states or rs.events:
         _check_table(rs, add)
 
-    # N00 and N17 guards and priorities (0.2)
-    if rs.inputs or rs.guards or rs.priorities:
+    # N00 and N17 guards and priorities (0.2); N21 input rules (0.4 draft)
+    if rs.inputs or rs.guards or rs.priorities or rs.input_rules:
         _check_guards(rs, add)
 
     # N20 a state table whose clashes can't be checked, because no event has a guard (0.3)

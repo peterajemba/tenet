@@ -190,6 +190,9 @@ def merge(sets, answers, used):
             for item in items:
                 if item not in target:
                     target.append(item)
+        for text, line in rs.input_rules:   # 0.4 draft: every set's input rules hold
+            if all(_norm(text) != _norm(t) for t, _ in model.input_rules):
+                model.input_rules.append((text, line))
 
     # glossary: the same term with two meanings
     meanings = {}
@@ -734,6 +737,9 @@ def render_notation(model):
         out.append(f"Events: {', '.join(model.events)}")
     if model.inputs:
         out += ["", f"Inputs: {', '.join(model.inputs)}"]
+    if model.input_rules:
+        out += ["", "Input rules:"]
+        out += [f"  {text}" for text, _ in model.input_rules]
     if model.guards:
         out += ["", "Guards:"]
         out += [f"  {e}: {g}" for e, (g, _) in model.guards.items()]

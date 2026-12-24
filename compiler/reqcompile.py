@@ -206,7 +206,7 @@ class Build:
                     if target(a) == target(b):
                         continue
                     if first in trees and second in trees and \
-                            reqcheck._witness(trees[first], trees[second]) is None:
+                            reqcheck._witness(trees[first], trees[second], reqcheck.rule_trees(self.rs)) is None:
                         continue
                     pairs.append((state, a, b))
         return pairs

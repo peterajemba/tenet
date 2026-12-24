@@ -207,6 +207,10 @@ class Priorities(unittest.TestCase):
         text = read(GUARDS).replace("  Battery low: battery_low\n", "  Battery low: battery_low and not gate_open\n")
         self.assertEqual([t for t in self.build(text).tests if t[0] == "Priorities"], [])
 
+    def test_events_an_input_rule_keeps_apart_are_skipped(self):
+        text = read(GUARDS).replace("\nGuards:", "\nInput rules:\n  not (gate_open and battery_low)\n\nGuards:")
+        self.assertEqual([t for t in self.build(text).tests if t[0] == "Priorities"], [])
+
     def test_a_set_without_priorities_compiles_as_before(self):
         self.assertEqual([t for t in reqcompile.compile_text(read(GATE), GATE).tests
                           if t[0] == "Priorities"], [])
