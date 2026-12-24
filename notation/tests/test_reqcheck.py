@@ -52,12 +52,13 @@ class CleanExamples(unittest.TestCase):
         with open(os.path.join(NOTATION, "examples", "robot.tenet"), encoding="utf-8") as f:
             found = reqcheck.check_text(f.read())
         self.assertTrue(found)
-        self.assertEqual({x.rule for x in found}, {"N15"})
+        # Open values, and since 0.3 the N20 notice that the table has no guards.
+        self.assertEqual({x.rule for x in found}, {"N15", "N20"})
 
     def test_flawed_example_trips_every_rule_but_n00(self):
         with open(os.path.join(NOTATION, "examples", "robot_flawed.tenet"), encoding="utf-8") as f:
             found = {x.rule for x in reqcheck.check_text(f.read())}
-        expected = {f"N{n:02d}" for n in range(1, 17)}
+        expected = {f"N{n:02d}" for n in range(1, 17)} | {"N20"}
         self.assertEqual(found, expected)
 
 
@@ -184,7 +185,8 @@ HIGH = "Source: workshop\nWhy: people enter by the Gate.\nVerify: Test: open the
 class TableRules(unittest.TestCase):
 
     def test_complete_table_is_clean(self):
-        self.assertEqual(rules(TABLE + req(GOOD, risk="High", extra=HIGH)), [])
+        # A table with no guards is well formed; N20 only says its clashes can't be checked.
+        self.assertEqual(rules(TABLE + req(GOOD, risk="High", extra=HIGH)), ["N20"])
 
     def test_n11_high_risk_not_in_table(self):
         self.assertIn("N11", rules(req(GOOD, risk="High", extra=HIGH)))
@@ -225,7 +227,7 @@ class CommandLine(unittest.TestCase):
     def test_exit_code_zero_without_errors(self):
         result = self.run_cli("robot.tenet")
         self.assertEqual(result.returncode, 0)
-        self.assertIn("0 errors, 0 warnings", result.stdout)
+        self.assertIn("0 errors, 1 warnings", result.stdout)
 
     def test_exit_code_one_with_errors(self):
         self.assertEqual(self.run_cli("robot_flawed.tenet").returncode, 1)
@@ -411,3 +413,41 @@ class NaAndPriorityRules(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- 0.3 draft (N20)
+
+class NoGuardsRule(unittest.TestCase):
+
+    def test_table_without_guards_warns_once(self):
+        found = rule(reqcheck.check_text(HEADER + TABLE + req(GOOD, risk="High", extra=HIGH)), "N20")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].severity, "warning")
+        self.assertEqual(found[0].where, "State table")
+        self.assertIn("no guards", found[0].message)
+
+    def test_guarded_set_has_no_n20(self):
+        self.assertEqual(rule(guarded(), "N20"), [])
+
+    def test_partly_guarded_set_gets_n17_not_n20(self):
+        text = GUARDED.replace("  Battery low: battery_low\n", "")
+        found = guarded(text)
+        self.assertEqual(rule(found, "N20"), [])
+        self.assertEqual([f.where for f in n17(found)], ["Battery low"])
+
+    def test_no_n20_when_no_state_has_two_next_states(self):
+        text = GUARDED.replace("Inputs: gate_open, battery_low\n", "")
+        text = text.replace("Guards:\n  Gate opens: gate_open\n  Battery low: battery_low\n", "")
+        # Every state's rows agree, apart from n/a and open values, so no clash is possible.
+        for old, new in (("Moving | Battery low | Docking |", "Moving | Battery low | [owner] |"),
+                         ("Docking | Gate opens | Stopped | R1", "Docking | Gate opens | n/a | R1")):
+            text = text.replace(old, new)
+        found = reqcheck.check_text(text + req(GOOD, risk="High", extra=HIGH))
+        self.assertEqual(rule(found, "N20"), [])
+
+    def test_set_without_a_table_has_no_n20(self):
+        self.assertNotIn("N20", rules(req(GOOD)))
+
+    def test_n20_names_the_states(self):
+        found = rule(reqcheck.check_text(HEADER + TABLE + req(GOOD, risk="High", extra=HIGH)), "N20")
+        self.assertIn("Moving", found[0].message)
