@@ -411,33 +411,80 @@ def _check_guards(rs, add):
                         f"when {shown}, and then no next state is given. Say what happens, "
                         "or narrow the guard so the event can't happen here."))
 
-    def target(row):
-        return row.state if row.next == "Same" else row.next
-
     for state in rs.states:
-        rows = [r for r in rs.table if r.state == state and r.event in trees
-                and r.next != "n/a" and not BRACKET.fullmatch(r.next)]
-        order = rs.priorities.get(state, ([], 0))[0]
-        for i, a in enumerate(rows):
-            for b in rows[i + 1:]:
-                if target(a) == target(b):
-                    continue
-                if a.event in order and b.event in order:
-                    continue
-                w = _witness(trees[a.event], trees[b.event])
-                where = f"{state} | {a.event} + {b.event}"
-                if w == "too many":
-                    add(Finding("N17", "warning", b.line, where,
-                                f"the two guards use more than {MAX_GUARD_INPUTS} inputs; "
-                                "overlap not checked."))
-                elif w is not None:
-                    shown = ", ".join(f"{k} {'true' if v else 'false'}" for k, v in w.items()) or "always"
-                    ra = f" ({', '.join(a.refs)})" if a.refs else ""
-                    rb = f" ({', '.join(b.refs)})" if b.refs else ""
-                    add(Finding("N17", "error", b.line, where,
-                                f"'{a.event}' goes to {a.next}{ra} and '{b.event}' to {b.next}{rb}, "
-                                f"and both can hold on one step, for example when {shown}. "
-                                f"Say which wins under Priorities, or narrow a guard."))
+        _check_state_steps(rs, state, trees, add)
+
+
+def _target(row):
+    return row.state if row.next == "Same" else row.next
+
+
+def _beats(order, a, b):
+    """True when event a beats event b in a state whose priority line is `order`."""
+    return a in order and b in order and order.index(a) < order.index(b)
+
+
+def _shown(values):
+    return ", ".join(f"{k} {'true' if v else 'false'}" for k, v in values.items()) or "always"
+
+
+def _clash_finding(state, a, b, values):
+    ra = f" ({', '.join(a.refs)})" if a.refs else ""
+    rb = f" ({', '.join(b.refs)})" if b.refs else ""
+    return Finding("N17", "error", b.line, f"{state} | {a.event} + {b.event}",
+                   f"'{a.event}' goes to {a.next}{ra} and '{b.event}' to {b.next}{rb}, "
+                   f"and both can hold on one step with no event that beats them, for example "
+                   f"when {_shown(values)}. Say which wins under Priorities, or narrow a guard.")
+
+
+def _check_state_steps(rs, state, trees, add):
+    """N17 for one state. Version 0.4 (proposed) checks each step exactly: it tries every
+    assignment of the inputs the state's guards use, and reports two rows only when both
+    events hold, no holding event beats either, and they lead to different next states.
+    A clash that a higher event always settles is not reported. Above MAX_GUARD_INPUTS
+    inputs in one state, it checks pairs as version 0.2 did."""
+    rows = [r for r in rs.table if r.state == state and r.event in trees and r.next != "n/a"]
+    definite = [r for r in rows if not BRACKET.fullmatch(r.next)]
+    order = rs.priorities.get(state, ([], 0))[0]
+    names = sorted(set().union(*[guard_names(trees[r.event]) for r in rows])) if rows else []
+    if len(names) > MAX_GUARD_INPUTS:
+        _check_state_pairs(state, definite, order, trees, add)
+        return
+    found = {}
+    pairs = [(a, b) for i, a in enumerate(definite) for b in definite[i + 1:]
+             if _target(a) != _target(b) and not _beats(order, a.event, b.event)
+             and not _beats(order, b.event, a.event)]
+    if not pairs:
+        return
+    for n in range(2 ** len(names)):
+        values = {name: bool(n >> i & 1) for i, name in enumerate(names)}
+        hold = {r.event for r in rows if eval_guard(trees[r.event], values)}
+        top = {e for e in hold if not any(_beats(order, o, e) for o in hold)}
+        for a, b in pairs:
+            if (a.line, b.line) not in found and a.event in top and b.event in top:
+                found[(a.line, b.line)] = (a, b, values)
+        if len(found) == len(pairs):
+            break
+    for a, b in pairs:
+        if (a.line, b.line) in found:
+            add(_clash_finding(state, *found[(a.line, b.line)]))
+
+
+def _check_state_pairs(state, definite, order, trees, add):
+    """N17 as version 0.2 checks it: one pair of rows at a time, ignoring third events."""
+    for i, a in enumerate(definite):
+        for b in definite[i + 1:]:
+            if _target(a) == _target(b):
+                continue
+            if a.event in order and b.event in order:
+                continue
+            w = _witness(trees[a.event], trees[b.event])
+            if w == "too many":
+                add(Finding("N17", "warning", b.line, f"{state} | {a.event} + {b.event}",
+                            f"the two guards use more than {MAX_GUARD_INPUTS} inputs; "
+                            "overlap not checked."))
+            elif w is not None:
+                add(_clash_finding(state, a, b, w))
 
 
 # ---------------------------------------------------------------- rules
