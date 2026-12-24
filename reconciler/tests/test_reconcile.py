@@ -365,3 +365,14 @@ class Guards(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InputRulesMerge(unittest.TestCase):
+
+    def test_merged_set_keeps_every_input_rule_once(self):
+        base = GUARDED
+        a = base.replace("\nGuards:", "\nInput rules:\n  not (gate_open and battery_low)\n\nGuards:")
+        b = base.replace("\nGuards:", "\nInput rules:\n  not (gate_open and  battery_low)\n  true\n\nGuards:")
+        result = reconcile.reconcile([("a", reqcheck.parse(a)), ("b", reqcheck.parse(b))], {})
+        text = reconcile.render_notation(result.model)
+        self.assertIn("Input rules:\n  not (gate_open and battery_low)\n  true\n", text)

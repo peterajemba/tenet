@@ -106,6 +106,7 @@ The header comes before the first requirement.
 | Events | Must, with a state table | The events, separated by commas |
 | Inputs | Must, with Guards (new in 0.2) | The boolean inputs that guards read, separated by commas. Each name is letters, digits and underscores, such as `gate_open` |
 | Guards | May (new in 0.2) | One indented line per event: `Event: condition` (section 4.5) |
+| Input rules | May (proposed for 0.4) | One indented line per rule: a condition over the inputs that holds on every step, such as `not (gate_open and battery_low)` (section 4.6) |
 | Priorities | May (new in 0.2) | One indented line per state: `State: Event > Event > ...`, the first named event winning (section 4.5) |
 | State table | Must, when the set has a high-risk requirement that depends on state | One indented row per cell (section 4.4) |
 
@@ -168,6 +169,20 @@ Priorities:
 A priority line holds for its state only. It orders the events it names, the first one winning; events it doesn't name aren't ordered. An event that another happening event beats doesn't decide the step (proposed for 0.4): two rows clash only when, on some step, both events happen, no happening event beats either of them, and they lead to different next states. So a clash that a higher event always settles, because it happens whenever both do, isn't a clash. Version 0.3 checks one pair at a time and reports such a clash too. Rows whose next state is `n/a` or an open value are left out of the check, since they're already questions. A row that says `n/a` still needs its event to be impossible in that state: when the event's guard can be true, the step has no next state, and the checker warns under N18 (new in 0.3). A state has at most one priority line, and each event appears in it once (N19, new in 0.3).
 
 Guards are optional. A set without them is read as in 0.1, but the checker can't tell which of its events can happen on the same step, so it can't show that the table gives one next state on every step. When such a set has a state whose rows lead to different next states, the checker says so once, under N20 (new in 0.3). When a set has guards, every event should have one, so the checker can check every pair.
+
+### 4.6 Input rules (proposed for 0.4)
+
+Guards say when each event holds, but some combinations of inputs can't happen at all: a lift's car can't be called from above and below by one button, and a gate can't be open while its lock is shut. Without a way to say so, the checker reports clashes on steps that never come. An input rule says which inputs can't be true together:
+
+```text
+Input rules:
+  not (gate_open and battery_low)
+  not door_open or stopped
+```
+
+Each rule is a condition, written as a guard is, that holds on every step. The checker then tries only assignments that keep every rule: N17 and N18 look for clashes and impossible `n/a` rows on those steps alone, the ambiguity score (section 8.4) counts only those steps, and the compiler writes no priority test for two events the rules keep apart. A rule may name inputs that no guard uses; the checker brings in every rule that shares an input with the guards it is checking, and every rule that shares an input with those, up to the 16-input limit.
+
+An input rule is a claim about the world the system runs in, so it needs the same care as a requirement: a wrong rule hides real clashes. If the rules can't all hold at once, no step is possible, and the checker warns under N21. A single rule may follow the header on the same line.
 
 ## 5. Writing the Text
 
@@ -242,6 +257,7 @@ A checker for version 0.3 applies these rules and no others. The rules are fixed
 | N18 | Warning (new in 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state |
 | N19 | Warning (new in 0.3) | A second priority line for one state, which the checker ignores, or a priority line that names an event more than once |
 | N20 | Warning (new in 0.3) | A state table with no guards in which some state has rows leading to different next states, named in the message: the checker can't tell whether those events happen on the same step, so it can't check them for clashes. Rows whose next state is `n/a` or an open value are left out |
+| N21 | Warning (proposed for 0.4) | Input rules that can't all hold at once, so no step is possible. N00 also covers an input rule that can't be read or uses a name not in Inputs, and Input rules with no Inputs |
 
 A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the state's guards use, so it needs no solver and always gives the same answer (proposed for 0.4; version 0.3 tries the inputs of the two guards only, and ignores third events). The reference checker tries at most 16 inputs per state, that is 65,536 assignments. For a state with more, it checks one pair at a time as 0.3 does, and warns about a pair whose two guards use more than 16.
 
