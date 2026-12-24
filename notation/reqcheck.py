@@ -2,7 +2,7 @@
 
 Usage, from the repository root:
 
-    python notation/reqcheck.py FILE.tenet [--json]
+    python notation/reqcheck.py FILE.tenet [--json | --ambiguity]
 
 The notation and every rule below are described in the open spec,
 "Tenet: open spec, version 0.3". The rules are fixed: the
@@ -487,6 +487,118 @@ def _check_state_pairs(state, definite, order, trees, add):
                 add(_clash_finding(state, a, b, w))
 
 
+# ---------------------------------------------------------------- ambiguity score (0.4, proposed)
+
+AMBIGUITY_BUDGET = 2_000_000   # steps tried per state before the score gives up on it
+
+
+def ambiguity(rs):
+    """How many bits of the state table's behaviour the set leaves open.
+
+    A resolution picks a next state for every row whose next state is an open value, and
+    an order of the events that keeps the state's priority line; on each step the first
+    happening event in that order decides, and a step with no event keeps the state. A
+    state's share is log2 of the number of different ways its steps can come out across
+    resolutions, over every assignment of the inputs its guards use. The set's score is
+    the sum. It is 0 exactly when every resolution gives the same behaviour.
+
+    Returns {"bits": float or None, "states": {state: bits}, "not_computed": {state: why},
+    "reason": why the score can't be given at all, or None}.
+    """
+    import math
+    out = {"bits": None, "states": {}, "not_computed": {}, "reason": None}
+    if not rs.table:
+        out["reason"] = "the set has no state table"
+        return out
+    if not rs.guards:
+        out["reason"] = "the set has no guards"
+        return out
+    trees = {}
+    for event, (text, _) in rs.guards.items():
+        try:
+            tree = parse_guard(text)
+        except ValueError:
+            continue
+        if not guard_names(tree) - set(rs.inputs):
+            trees[event] = tree
+    missing = [e for e in rs.events if e not in trees]
+    if missing:
+        out["reason"] = f"{', '.join(missing)} {'has' if len(missing) == 1 else 'have'} no readable guard"
+        return out
+    total = 0.0
+    for state in rs.states:
+        n, why = _state_outcomes(rs, state, trees)
+        if n is None:
+            out["not_computed"][state] = why
+            continue
+        bits = math.log2(n)
+        out["states"][state] = round(bits, 2)
+        total += bits
+    if not out["not_computed"]:
+        out["bits"] = round(total, 2)
+    return out
+
+
+def _state_outcomes(rs, state, trees):
+    """The number of different behaviours one state's steps can have, or (None, why)."""
+    import itertools
+    rows = [r for r in rs.table if r.state == state and r.event in trees and r.next != "n/a"]
+    if not rows:
+        return 1, None
+    order = rs.priorities.get(state, ([], 0))[0]
+    names = sorted(set().union(*[guard_names(trees[r.event]) for r in rows]))
+    if len(names) > MAX_GUARD_INPUTS:
+        return None, f"its guards use more than {MAX_GUARD_INPUTS} inputs"
+    by_event = {r.event: r for r in rows}
+    tops = []
+    for n in range(2 ** len(names)):
+        values = {name: bool(n >> i & 1) for i, name in enumerate(names)}
+        hold = [r.event for r in rows if eval_guard(trees[r.event], values)]
+        tops.append(tuple(e for e in hold if not any(_beats(order, o, e) for o in hold)))
+    # Only the order of events that tie at the top of some step matters.
+    contested = sorted({e for t in tops if len(t) > 1 for e in t},
+                       key=lambda e: [r.event for r in rows].index(e))
+    opened = sorted({e for t in tops for e in t if BRACKET.fullmatch(by_event[e].next)},
+                    key=lambda e: [r.event for r in rows].index(e))
+    orders = [p for p in itertools.permutations(contested)
+              if all(not _beats(order, b, a) for i, a in enumerate(p) for b in p[i + 1:])]
+    choices = list(itertools.product(rs.states, repeat=len(opened)))
+    if len(orders) * len(choices) * len(tops) > AMBIGUITY_BUDGET:
+        return None, "it has too many ways to settle to count"
+    seen = set()
+    for p in orders:
+        rank = {e: i for i, e in enumerate(p)}
+        winners = tuple(min(t, key=lambda e: rank.get(e, -1)) if t else None for t in tops)
+        for combo in choices:
+            pick = dict(zip(opened, combo))
+
+            def nxt(e):
+                if e is None:
+                    return state
+                if e in pick:
+                    return pick[e]
+                return _target(by_event[e])
+
+            seen.add(tuple(nxt(e) for e in winners))
+    return len(seen), None
+
+
+def ambiguity_line(rs):
+    """One line for the report, or None when the set has no guards."""
+    if not rs.guards:
+        return None
+    a = ambiguity(rs)
+    if a["reason"]:
+        return f"Ambiguity: not computed, because {a['reason']}."
+    if a["not_computed"]:
+        why = "; ".join(f"{s}: {w}" for s, w in a["not_computed"].items())
+        return f"Ambiguity: not computed for every state ({why})."
+    if not a["bits"]:
+        return "Ambiguity: 0 bits left open in the state table."
+    shares = ", ".join(f"{s} {b:.2f}" for s, b in a["states"].items() if b)
+    return f"Ambiguity: {a['bits']:.2f} bits left open in the state table ({shares})."
+
+
 # ---------------------------------------------------------------- rules
 
 def check(rs):
@@ -714,8 +826,11 @@ def check_text(text):
     return check(parse(text))
 
 
-def report(path, findings):
+def report(path, findings, rs=None):
     lines = [f.as_text(path) for f in findings]
+    extra = ambiguity_line(rs) if rs is not None else None
+    if extra:
+        lines.append(extra)
     counts = {s: sum(1 for f in findings if f.severity == s) for s in SEVERITIES}
     lines.append(f"{counts['error']} errors, {counts['warning']} warnings, "
                  f"{counts['info']} open values")
@@ -729,11 +844,14 @@ def main(argv):
         return 2
     path = args[0]
     with open(path, encoding="utf-8") as f:
-        findings = check_text(f.read())
-    if "--json" in argv:
+        rs = parse(f.read())
+    findings = check(rs)
+    if "--ambiguity" in argv:
+        print(json.dumps(ambiguity(rs), indent=2))
+    elif "--json" in argv:
         print(json.dumps([f.__dict__ for f in findings], indent=2))
     else:
-        print(report(path, findings))
+        print(report(path, findings, rs))
     return 1 if any(f.severity == "error" for f in findings) else 0
 
 

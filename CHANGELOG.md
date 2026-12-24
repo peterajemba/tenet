@@ -5,6 +5,7 @@ when its rules change; the tools say which spec versions they read.
 
 ## Unreleased
 
+- Checker (proposed for spec 0.4): an ambiguity score, in bits, of how much of the state table's behaviour a guarded set leaves open, given on a line before the counts and with `--ambiguity` as JSON (spec section 8.4). A settled set scores 0. The score is not a rule and never fails a check.
 - Checker (proposed for spec 0.4): N17 checks each state's steps exactly. It tries every assignment of the inputs the state's guards use and reports two rows only when both events hold, no holding event beats either, and they lead to different next states, so a clash that a higher event always settles is no longer reported. With every event guarded, no `n/a` rows and no open next states, a clean N17 now means every step has one next state, and the reverse. Above 16 inputs in a state, it checks pairs as in 0.3. The change only removes findings, so no set that passed now fails.
 
 ## Spec 0.3, checker and reconciler 0.3 (December 2026)
