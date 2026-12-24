@@ -1,6 +1,6 @@
 # Tenet Spec
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25434621.svg)](https://doi.org/10.5281/zenodo.25434621)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25608299.svg)](https://doi.org/10.5281/zenodo.25608299)
 
 *What must hold, written so it can be checked.*
 
@@ -131,4 +131,4 @@ The most useful contributions are example sets for new domains (sign-in and retr
 
 > Tenet Spec, version 0.2, by Peter Ajemba, licensed under CC BY 4.0.
 
-`CITATION.cff` gives the same credit in a form GitHub and reference managers read. Version 0.1 is archived on Zenodo with the DOI [10.5281/zenodo.25434621](https://doi.org/10.5281/zenodo.25434621).
+`CITATION.cff` gives the same credit in a form GitHub and reference managers read. Version 0.2 is archived on Zenodo with the DOI [10.5281/zenodo.25608299](https://doi.org/10.5281/zenodo.25608299), and version 0.1 with the DOI [10.5281/zenodo.25434621](https://doi.org/10.5281/zenodo.25434621).
