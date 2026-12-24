@@ -85,6 +85,57 @@ def read_answers(path):
     return answers
 
 
+# Questions about a pair (overlap, duplicate, guard-overlap) name the pair in
+# the order the sets were read, so the same question can come out as A+B or
+# B+A. An answer written under either order counts.
+PAIR_KINDS = ("overlap", "duplicate", "guard-overlap")
+
+
+def _swapped_key(key):
+    kind, _, rest = key.partition(":")
+    if kind not in PAIR_KINDS:
+        return None
+    head, bar, pair = rest.rpartition("|")
+    a, plus, b = pair.partition("+")
+    if not plus:
+        return None
+    return f"{kind}:{head}{bar}{b}+{a}"
+
+
+def _swap_names(text, a, b):
+    """Exchange the two names in an option, such as 'R4 wins' and 'R12 wins'."""
+    if text == a:
+        return b
+    if text == b:
+        return a
+    if text.startswith(a + " "):
+        return b + text[len(a):]
+    if text.startswith(b + " "):
+        return a + text[len(b):]
+    return text
+
+
+def find_answer(answers, q):
+    """Return (the key the answer was written under, the answer), or (None, None).
+
+    An answer given as an option's number under the other order of a pair is
+    turned into that option's text, so it keeps the meaning its writer saw."""
+    if q.key in answers:
+        return q.key, answers[q.key]
+    other = _swapped_key(q.key)
+    if other is None or other not in answers:
+        return None, None
+    answer = answers[other].strip()
+    if answer.isdigit() and q.options:
+        pair = q.key.partition(":")[2].rpartition("|")[2]
+        a, _, b = pair.partition("+")
+        seen_by_writer = [_swap_names(o, a, b) for o in q.options]
+        n = int(answer)
+        if 1 <= n <= len(seen_by_writer):
+            answer = seen_by_writer[n - 1]
+    return other, answer
+
+
 def append_answer(path, key, answer):
     with open(path, "a", encoding="utf-8") as f:
         f.write(f"{key} = {answer}\n")
@@ -122,9 +173,10 @@ def merge(sets, answers, used):
     questions, changes = [], []
 
     def ask(q):
-        if q.key in answers:
-            used.add(q.key)
-            return answers[q.key]
+        written, answer = find_answer(answers, q)
+        if written is not None:
+            used.add(written)
+            return answer
         questions.append(q)
         return None
 
@@ -596,9 +648,10 @@ def reconcile(sets, answers):
         questions = model_questions(model, findings)
         progressed = False
         for q in questions:
-            if q.key in answers and q.key not in used:
-                change = apply_answer(model, q, answers[q.key])
-                used.add(q.key)
+            written, answer = find_answer(answers, q)
+            if written is not None and written not in used:
+                change = apply_answer(model, q, answer)
+                used.add(written)
                 if change:
                     changes.append(change)
                     progressed = True
@@ -607,7 +660,7 @@ def reconcile(sets, answers):
             break
     findings = reqcheck.check(model)
     questions = merge_questions + [q for q in model_questions(model, findings)
-                                   if q.key not in used]
+                                   if find_answer(answers, q)[0] not in used]
     unused = [k for k in answers if k not in used]
     return Result(model, questions, changes, used, unused, findings)
 

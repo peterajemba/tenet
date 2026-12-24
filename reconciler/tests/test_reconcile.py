@@ -111,6 +111,20 @@ class Questions(unittest.TestCase):
         result = run(HEADER + req(GOOD, "R1") + req(other, "R2"), answers={"overlap:R1+R2": "R1 wins"})
         self.assertEqual([r.id for r in result.model.requirements], ["R1"])
 
+    def test_overlap_answer_under_the_other_order_counts(self):
+        other = "WHEN the Gate is opened, the Robot shall finish the current move."
+        result = run(HEADER + req(GOOD, "R1") + req(other, "R2"), answers={"overlap:R2+R1": "R1 wins"})
+        self.assertEqual([r.id for r in result.model.requirements], ["R1"])
+        self.assertNotIn("overlap:R1+R2", keys(result))
+        self.assertEqual(result.unused, [])
+
+    def test_numbered_answer_under_the_other_order_keeps_its_meaning(self):
+        # Written as an answer to "overlap:R2+R1", whose options were
+        # 1. both hold, 2. R2 wins, 3. R1 wins: so 3 means R1 wins.
+        other = "WHEN the Gate is opened, the Robot shall finish the current move."
+        result = run(HEADER + req(GOOD, "R1") + req(other, "R2"), answers={"overlap:R2+R1": "3"})
+        self.assertEqual([r.id for r in result.model.requirements], ["R1"])
+
     def test_overlap_both_hold_is_recorded(self):
         other = "WHEN the Gate is opened, the Robot shall sound a chime."
         result = run(HEADER + req(GOOD, "R1") + req(other, "R2"), answers={"overlap:R1+R2": "1"})
@@ -212,6 +226,12 @@ class Example(unittest.TestCase):
         self.assertEqual(reconcile.scores(result),
                          {"well formed": 100, "complete": 100, "testable": 100, "open questions": 0})
 
+    def test_example_settles_whichever_set_comes_first(self):
+        answers = reconcile.read_answers(os.path.join(EXAMPLES, "answers.txt"))
+        result = reconcile.reconcile(reconcile.load(list(reversed(example_paths()))), answers)
+        self.assertEqual(result.questions, [])
+        self.assertEqual(result.unused, [])
+
     def test_scores_rise_as_answers_come_in(self):
         before = reconcile.scores(reconcile.reconcile(self.sets, {}))
         answers = reconcile.read_answers(os.path.join(EXAMPLES, "answers.txt"))
@@ -309,6 +329,12 @@ class Guards(unittest.TestCase):
         self.assertIn("Priorities:\n  Moving: Gate opens > Battery low", merged)
         again = reqcheck.check_text(merged)
         self.assertEqual([f for f in again if f.rule in ("N00", "N17")], [])
+
+    def test_guard_answer_under_the_other_order_counts(self):
+        swapped = "guard-overlap:Moving|Battery low+Gate opens"
+        result = run(GUARDED, answers={swapped: "1"})
+        self.assertEqual(result.model.priorities["Moving"][0], ["Battery low", "Gate opens"])
+        self.assertNotIn(KEY_MOVING, keys(result))
 
     def test_other_answer_puts_the_winner_first(self):
         result = run(GUARDED, answers={KEY_MOVING: "Battery low wins"})
