@@ -325,6 +325,8 @@ Later tools can build on that model instead of reading the text again:
 - A **reconciler** could read several sets into one model, compare their terms and states, turn open values and empty cells into questions, and write the answers back into the notation.
 - A **compiler** could take a set that passes the checker and produce acceptance tests from each Verify field, then code that has to pass them.
 
+- A **questions file** could carry a builder's open decisions back to the owner. The reconciler in this repository reads one in the answers file's `KEY = answer` form (proposed for 0.4; see `reconciler/README.md`).
+
 Neither is part of the spec itself; the reconciler and the compiler in this repository are such tools.
 
 ## 12. Open questions for the next version

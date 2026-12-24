@@ -1,0 +1,10 @@
+# Decisions a builder wrote down while coding from the two workshop sets,
+# before the owner answered: KEY = what the builder assumed, with an optional
+# indented why line. Every system, person and number here is made up.
+cell-conflict:Moving|Gate opens = Stopped
+  why: stopping is the safe reading of the two sets.
+overlap:R4+R12 = R4 wins
+  why: the product workshop says a Robot finishes the Shelf move it started.
+unit:R20:20 = percent
+ask:R8 = the Heartbeat timer starts again after Resume
+  why: neither set says what happens to the timer once a Robot moves again.
