@@ -5,6 +5,7 @@ when its rules change; the tools say which spec versions they read.
 
 ## Unreleased
 
+- Spec and checker (proposed for spec 0.4): an optional `Input rules:` header lists conditions over the inputs that hold on every step, such as `not (gate_open and battery_low)`. N17, N18 and the ambiguity score try only steps that keep the rules, and the compiler writes no priority test for events the rules keep apart. New rule N21 warns when the rules can't all hold at once; N00 covers rules that can't be read. The reconciler keeps every set's input rules in the merged set.
 - Checker (proposed for spec 0.4): an ambiguity score, in bits, of how much of the state table's behaviour a guarded set leaves open, given on a line before the counts and with `--ambiguity` as JSON (spec section 8.4). A settled set scores 0. The score is not a rule and never fails a check.
 - Checker (proposed for spec 0.4): N17 checks each state's steps exactly. It tries every assignment of the inputs the state's guards use and reports two rows only when both events hold, no holding event beats either, and they lead to different next states, so a clash that a higher event always settles is no longer reported. With every event guarded, no `n/a` rows and no open next states, a clean N17 now means every step has one next state, and the reverse. Above 16 inputs in a state, it checks pairs as in 0.3. The change only removes findings, so no set that passed now fails.
 

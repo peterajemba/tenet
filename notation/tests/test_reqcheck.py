@@ -568,3 +568,60 @@ class AmbiguityScore(unittest.TestCase):
         out = subprocess.run([sys.executable, os.path.join(NOTATION, "reqcheck.py"), path, "--ambiguity"],
                              capture_output=True, text=True).stdout
         self.assertEqual(json.loads(out)["bits"], 0.0)
+
+
+# ---------------------------------------------------------------- 0.4 draft (input rules, N21)
+
+RULED = GUARDED.replace("\nGuards:", "\nInput rules:\n  not (gate_open and battery_low)\n\nGuards:")
+
+
+class InputRules(unittest.TestCase):
+
+    def test_rule_rules_out_the_clash(self):
+        # The Gate can't open while the Battery is low, so the two events never share a step.
+        found = guarded(RULED)
+        self.assertEqual(n17(found), [])
+        self.assertEqual([f for f in found if f.rule in ("N00", "N21")], [])
+
+    def test_rule_reaches_the_score(self):
+        self.assertEqual(amb(RULED)["bits"], 0.0)
+        self.assertEqual(amb(GUARDED)["bits"], 2.0)
+
+    def test_rule_through_another_input(self):
+        # gate_open implies maintenance, and maintenance rules out battery_low.
+        text = GUARDED.replace("Inputs: gate_open, battery_low", "Inputs: gate_open, battery_low, maintenance")
+        text = text.replace("\nGuards:", "\nInput rules:\n  not gate_open or maintenance\n"
+                            "  not (maintenance and battery_low)\n\nGuards:")
+        self.assertEqual(n17(guarded(text)), [])
+
+    def test_rule_on_one_line(self):
+        text = GUARDED.replace("\nGuards:", "\nInput rules: not (gate_open and battery_low)\n\nGuards:")
+        self.assertEqual(n17(guarded(text)), [])
+
+    def test_na_row_whose_event_the_rules_rule_out_is_fine(self):
+        text = RULED.replace("Battery low: battery_low", "Battery low: battery_low and gate_open")
+        text = text.replace("Docking | Battery low | Same |", "Docking | Battery low | n/a |")
+        self.assertEqual(rule(guarded(text), "N18"), [])
+
+    def test_rules_that_can_never_hold_warn(self):
+        text = RULED.replace("  not (gate_open and battery_low)\n",
+                             "  not (gate_open and battery_low)\n  gate_open\n  battery_low\n")
+        found = rule(guarded(text), "N21")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].severity, "warning")
+
+    def test_unreadable_or_unknown_rule_is_n00(self):
+        text = RULED.replace("  not (gate_open and battery_low)\n", "  not (gate_open and\n  door_shut\n")
+        messages = [f.message for f in guarded(text) if f.rule == "N00"]
+        self.assertTrue(any("can't be read" in m for m in messages))
+        self.assertTrue(any("door_shut, which isn't in Inputs" in m for m in messages))
+
+    def test_rules_need_inputs(self):
+        text = RULED.replace("Inputs: gate_open, battery_low\n", "")
+        self.assertIn("input rules need an Inputs header.", [f.message for f in guarded(text)])
+
+    def test_witness_keeps_the_rules(self):
+        text = GUARDED.replace("Inputs: gate_open, battery_low", "Inputs: gate_open, battery_low, maintenance")
+        text = text.replace("\nGuards:", "\nInput rules:\n  not gate_open or maintenance\n\nGuards:")
+        found = n17(guarded(text))
+        self.assertIn("maintenance true", found[0].message)
