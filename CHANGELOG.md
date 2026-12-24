@@ -5,6 +5,9 @@ when its rules change; the tools say which spec versions they read.
 
 ## Unreleased
 
+- Checker (proposed for spec 0.3): rule N18 warns when a row says `n/a` but its event's guard can be true, so the step would have no next state, with an input assignment where it holds; rule N19 warns about a second priority line for one state, which was silently replacing the first, and about an event named twice in one line. Both start as warnings under the policy in section 10 of the spec.
+- Checker: a second priority line for a state no longer replaces the first; the first line counts, and N19 warns.
+- Spec: section 4.5 now says that a step on which no event happens leaves the state as it is.
 - Reconciler: an answer to a pair question (`overlap`, `duplicate`, `guard-overlap`) now counts under either order of the pair, so an answers file works whichever set is listed first. A numbered answer keeps the meaning of the options its writer saw.
 
 ## Spec 0.2 and tools 0.2 (December 2026)
