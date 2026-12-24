@@ -451,3 +451,66 @@ class NoGuardsRule(unittest.TestCase):
     def test_n20_names_the_states(self):
         found = rule(reqcheck.check_text(HEADER + TABLE + req(GOOD, risk="High", extra=HIGH)), "N20")
         self.assertIn("Moving", found[0].message)
+
+
+# ---------------------------------------------------------------- 0.4 draft (exact N17)
+
+THIRD = GUARDED.replace("Events: Gate opens, Battery low", "Events: Gate opens, Battery low, Alarm") \
+    .replace("  Battery low: battery_low\n", "  Battery low: battery_low\n  Alarm: battery_low\n") \
+    .replace("\nState table:", "\nPriorities:\n  Moving: Alarm > Battery low\n  Docking: Gate opens > Battery low > Alarm\n\nState table:") \
+    .replace("  Moving | Battery low | Docking |\n",
+             "  Moving | Battery low | Docking |\n  Moving | Alarm | Stopped |\n") \
+    .replace("  Stopped | Battery low | Same |\n", "  Stopped | Battery low | Same |\n  Stopped | Alarm | Same |\n") \
+    .replace("  Docking | Battery low | Same |\n", "  Docking | Battery low | Same |\n  Docking | Alarm | Same |\n")
+
+
+class ExactClashRule(unittest.TestCase):
+
+    def test_clash_that_a_higher_event_always_settles_is_not_reported(self):
+        # In Moving, whenever Gate opens and Battery low both hold, Alarm holds too,
+        # beats Battery low, and agrees with Gate opens: every step has one next state.
+        self.assertEqual(n17(guarded(THIRD)), [])
+
+    def test_clash_is_reported_when_the_higher_event_can_be_absent(self):
+        text = THIRD.replace("  Alarm: battery_low\n", "  Alarm: battery_low and not gate_open\n")
+        found = n17(guarded(text))
+        self.assertEqual([f.where for f in found], ["Moving | Gate opens + Battery low"])
+        self.assertIn("battery_low true, gate_open true", found[0].message)
+
+    def test_pairwise_check_would_have_reported_it(self):
+        # The 0.2 reading, one pair at a time, still finds the overlap.
+        rs = reqcheck.parse(THIRD + req(GOOD, risk="High", extra=HIGH))
+        trees = {e: reqcheck.parse_guard(t) for e, (t, _) in rs.guards.items()}
+        rows = [r for r in rs.table if r.state == "Moving"]
+        found = []
+        reqcheck._check_state_pairs("Moving", rows, rs.priorities["Moving"][0], trees, found.append)
+        self.assertEqual([f.where for f in found], ["Moving | Gate opens + Battery low"])
+
+    def test_clean_check_means_every_step_has_one_next_state(self):
+        # Theorem 3 both ways, on small random tables: N17 is silent exactly when
+        # every step of every state has one next state.
+        import itertools
+        import random
+        rnd = random.Random(7)
+        states, events, inputs = ["A", "B", "C"], ["E1", "E2", "E3"], ["x", "y", "z"]
+        atoms = inputs + [f"not {i}" for i in inputs]
+        for _ in range(300):
+            guards = {e: " and ".join(rnd.sample(atoms, rnd.randint(1, 2))) for e in events}
+            rows = [(s, e, rnd.choice(states + ["Same"])) for s in states for e in events]
+            prios = {s: rnd.sample(events, rnd.randint(0, 3)) for s in states}
+            text = ("Tenet: 0.3\nSystem: Robot\n\nStates: A, B, C\nEvents: E1, E2, E3\n"
+                    "Inputs: x, y, z\n\nGuards:\n" + "".join(f"  {e}: {g}\n" for e, g in guards.items())
+                    + "\nPriorities:\n" + "".join(f"  {s}: {' > '.join(o)}\n" for s, o in prios.items() if o)
+                    + "\nState table:\n" + "".join(f"  {s} | {e} | {n} |\n" for s, e, n in rows))
+            rs = reqcheck.parse(text)
+            trees = {e: reqcheck.parse_guard(t) for e, (t, _) in rs.guards.items()}
+            settled = True
+            for s in states:
+                order = rs.priorities.get(s, ([], 0))[0]
+                nxt = {e: (s if n == "Same" else n) for st, e, n in rows if st == s}
+                for bits in itertools.product([False, True], repeat=3):
+                    v = dict(zip(inputs, bits))
+                    hold = [e for e in events if reqcheck.eval_guard(trees[e], v)]
+                    top = {nxt[e] for e in hold if not any(reqcheck._beats(order, o, e) for o in hold)}
+                    settled = settled and len(top) <= 1
+            self.assertEqual(n17(reqcheck.check(rs)) == [], settled, text)
