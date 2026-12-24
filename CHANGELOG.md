@@ -7,8 +7,10 @@ when its rules change; the tools say which spec versions they read.
 
 - Guards: optional `Inputs:` and `Guards:` headers say when each event holds, as a condition over boolean inputs (`not`, `and`, `or`).
 - Priorities: an optional `Priorities:` header says, per state, which of two events that hold together wins.
-- Checker: rule N17 (warning) for two rows of one state whose events can hold on one step and lead to different next states, with a witness assignment; N00 now also covers unreadable guard and priority lines. Files with no guards are checked as before.
+- Checker: rule N17 is an error for two rows of one state whose events can hold on one step and lead to different next states, with a witness assignment, so conflicting requirements fail the check; it warns about an event with no guard. N00 now also covers unreadable guard and priority lines. Files with no guards are checked as before.
+- Guards stay true-or-false, so the tools keep running on standard Python alone.
 - Reconciler: asks `guard-overlap`, `guard`, `guard-clash` and `priority-clash` questions; an answer such as `A wins` adds a priority. Merged files keep Inputs, Guards and Priorities, and are written as `Tenet: 0.2`.
+- Compiler 0.2: writes a test for each priority that decides a next state, calling a new `when_events` step with both events, and a matching Scenario Outline in the feature file.
 - Examples: `notation/examples/robot_guards.tenet` and `robot_guards_settled.tenet`.
 
 ## Spec 0.1 and tools 0.1 (December 2026, early public release)

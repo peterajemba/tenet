@@ -275,7 +275,7 @@ class GuardRules(unittest.TestCase):
         found = n17(guarded())
         self.assertEqual([f.where for f in found],
                          ["Moving | Gate opens + Battery low", "Docking | Gate opens + Battery low"])
-        self.assertEqual({f.severity for f in found}, {"warning"})
+        self.assertEqual({f.severity for f in found}, {"error"})
         self.assertIn("battery_low true, gate_open true", found[0].message)
 
     def test_same_next_state_is_no_conflict(self):
@@ -307,6 +307,7 @@ class GuardRules(unittest.TestCase):
         found = n17(guarded(text))
         self.assertEqual([f.where for f in found], ["Battery low"])
         self.assertIn("has no guard", found[0].message)
+        self.assertEqual(found[0].severity, "warning")
 
     def test_unreadable_guard_is_n00(self):
         text = GUARDED.replace("Battery low: battery_low", "Battery low: battery_low and (gate_open")
@@ -344,6 +345,7 @@ class GuardRules(unittest.TestCase):
         text = text.replace("Battery low: battery_low", "Battery low: " + " and ".join(names))
         found = n17(guarded(text))
         self.assertIn("overlap not checked", found[0].message)
+        self.assertEqual(found[0].severity, "warning")
 
     def test_a_set_without_guards_is_unchanged(self):
         found = reqcheck.check_text(HEADER + TABLE + req(GOOD, risk="High", extra=HIGH))
@@ -355,8 +357,8 @@ class GuardRules(unittest.TestCase):
             return subprocess.run([sys.executable, os.path.join(NOTATION, "reqcheck.py"), path],
                                   capture_output=True, text=True)
         raw, settled = cli("robot_guards.tenet"), cli("robot_guards_settled.tenet")
-        self.assertEqual(raw.returncode, 0)  # N17 is a warning in 0.2
-        self.assertIn("0 errors, 2 warnings", raw.stdout)
+        self.assertEqual(raw.returncode, 1)  # a clash fails the check
+        self.assertIn("2 errors, 0 warnings", raw.stdout)
         self.assertIn("0 errors, 0 warnings, 0 open values", settled.stdout)
 
 

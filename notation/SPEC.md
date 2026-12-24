@@ -236,9 +236,11 @@ A checker for version 0.2 applies these rules and no others. The rules are fixed
 | N14 | Error | A state with no event that leads out of it |
 | N15 | Info | Every open value, as a question for the owner |
 | N16 | Warning | A Terms field naming something that isn’t a glossary term |
-| N17 | Warning (new in 0.2) | Two rows of one state whose events can happen on the same step and lead to different next states, with no priority between them, shown with one input assignment where both hold; or, when a set has guards, an event with no guard |
+| N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a pair of guards with more inputs than the checker tries (warning) |
 
-N17 starts as a warning, as section 10 asks of a new rule. A checker decides it by trying every assignment of the inputs that the two guards use, so it needs no solver and always gives the same answer. The reference checker stops at 16 inputs per pair, that is 65,536 assignments, and warns that it didn’t check a pair with more.
+A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the two guards use, so it needs no solver and always gives the same answer. The reference checker stops at 16 inputs per pair, that is 65,536 assignments, and warns that it didn’t check a pair with more.
+
+Guards stay true-or-false on purpose. Conditions on numbers, such as `speed > 1.5`, would need a solver to check, and Tenet's tools run on standard Python alone.
 
 ### 8.1 Output
 
@@ -264,7 +266,7 @@ The clean example, `robot.tenet`, gets no errors, no warnings and 14 open values
 
 ### 8.3 What the reference checker finds in the guard examples
 
-`robot_guards.tenet` has a Robot that Stops when the Gate opens and drives to its Dock when its Battery is low. Both can happen on one step, so the checker warns twice under N17, for the Moving and Docking states, and shows `battery_low true, gate_open true` as the step where both hold. `robot_guards_settled.tenet` adds the owner's answer, `Gate opens > Battery low`, in both states, and passes with no findings.
+`robot_guards.tenet` has a Robot that Stops when the Gate opens and drives to its Dock when its Battery is low. Both can happen on one step, so the checker reports two N17 errors, for the Moving and Docking states, and shows `battery_low true, gate_open true` as the step where both hold. `robot_guards_settled.tenet` adds the owner's answer, `Gate opens > Battery low`, in both states, and passes with no findings. The compiler then writes a test for each priority, in which both events happen on one step and the Robot Stops.
 
 ## 9. What fixed rules can’t check
 
@@ -274,7 +276,7 @@ A checker can’t tell whether a requirement is necessary, whether it says what 
 
 - A file states its version in the `Tenet:` header, and a checker states which versions it reads.
 - A rule’s number is never reused for a different rule.
-- A new rule starts as a warning for at least one version before it can become an error, so existing sets don’t fail without notice.
+- A new rule starts as a warning for at least one version before it can become an error, so existing sets don’t fail without notice. A rule that can only fire on something new in the same version, as N17 can only fire on guards, may start as an error.
 - Within a major version, a file that passes stays readable: fields can be added, never removed or renamed.
 
 ## 11. Built for later tools
@@ -291,9 +293,6 @@ Neither is part of the spec itself; the reconciler and the compiler in this repo
 ## 12. Open questions for the next version
 
 - **High-risk without a table:** version 0.1 lets a high-risk requirement skip the state table with `Table: none` and a reason, such as a speed limit that holds in every state. Keep that, or require a table row always?
-- **Numbers in guards:** version 0.2 guards are boolean. Conditions such as `speed > 1.5` would need a solver to check overlaps. Add them, and if so with which solver?
-- **Compiled tests and guards:** the compiler still writes one test per cell and sets only that cell's event. Should it also write a test for each priority, setting both events?
-- **N17 as an error:** after 0.2, should N17 become an error, as section 10 allows?
 - **Watch list:** the list is a first cut. Which other words do teams misuse often enough to belong on it?
 
 ## Sources

@@ -409,7 +409,7 @@ def _check_guards(rs, add):
                     shown = ", ".join(f"{k} {'true' if v else 'false'}" for k, v in w.items()) or "always"
                     ra = f" ({', '.join(a.refs)})" if a.refs else ""
                     rb = f" ({', '.join(b.refs)})" if b.refs else ""
-                    add(Finding("N17", "warning", b.line, where,
+                    add(Finding("N17", "error", b.line, where,
                                 f"'{a.event}' goes to {a.next}{ra} and '{b.event}' to {b.next}{rb}, "
                                 f"and both can hold on one step, for example when {shown}. "
                                 f"Say which wins under Priorities, or narrow a guard."))
