@@ -5,7 +5,7 @@ Usage, from the repository root:
     python notation/reqcheck.py FILE.tenet [--json]
 
 The notation and every rule below are described in the open spec,
-"Requirements notation: open spec, version 0.1". The rules are fixed: the
+"Tenet: open spec, version 0.2". The rules are fixed: the
 checker uses no AI model, so the same file always gets the same findings.
 
 Exit code: 1 if there is at least one error, otherwise 0.
@@ -22,7 +22,9 @@ import re
 import sys
 from dataclasses import dataclass, field
 
-NOTATION_VERSION = "0.1"
+NOTATION_VERSION = "0.2"
+READS_VERSIONS = ("0.1", "0.2")
+MAX_GUARD_INPUTS = 16   # inputs one pair of guards may use; 2**16 assignments at most
 
 PATTERNS = ("Always", "Event", "State", "Unwanted", "Optional", "Complex")
 KEYWORD_PATTERN = {"WHEN": "Event", "WHILE": "State", "IF": "Unwanted", "WHERE": "Optional"}
@@ -106,11 +108,14 @@ class RequirementSet:
     requirements: list = field(default_factory=list)
     header_lines: dict = field(default_factory=dict)
     problems: list = field(default_factory=list)      # parse findings
+    inputs: list = field(default_factory=list)        # 0.2: boolean inputs the guards read
+    guards: dict = field(default_factory=dict)        # 0.2: event -> (expression text, line)
+    priorities: dict = field(default_factory=dict)    # 0.2: state -> ([events, first wins], line)
 
 
 # ---------------------------------------------------------------- parsing
 
-HEADER_LISTS = ("Glossary", "Units", "States", "Events", "State table")
+HEADER_LISTS = ("Glossary", "Units", "States", "Events", "State table", "Inputs", "Guards", "Priorities")
 FIELD = re.compile(r"^([A-Z][A-Za-z ]*?):\s?(.*)$")
 
 
@@ -141,9 +146,22 @@ def parse(text):
                 else:
                     rs.problems.append(Finding("N00", "error", number, "Glossary",
                                                "a glossary line needs 'Term: meaning'."))
-            elif section in ("Units", "States", "Events"):
-                target = {"Units": rs.units, "States": rs.states, "Events": rs.events}[section]
+            elif section in ("Units", "States", "Events", "Inputs"):
+                target = {"Units": rs.units, "States": rs.states, "Events": rs.events,
+                          "Inputs": rs.inputs}[section]
                 target.extend(_split_list(body))
+            elif section in ("Guards", "Priorities"):
+                if ":" not in body:
+                    what = "'Event: condition'" if section == "Guards" else "'State: Event > Event'"
+                    kind = "guard" if section == "Guards" else "priority"
+                    rs.problems.append(Finding("N00", "error", number, section,
+                                               f"a {kind} line needs {what}."))
+                    continue
+                name, value = [p.strip() for p in body.split(":", 1)]
+                if section == "Guards":
+                    rs.guards[name] = (value, number)
+                else:
+                    rs.priorities[name] = ([e.strip() for e in value.split(">") if e.strip()], number)
             elif section == "State table":
                 cells = [c.strip() for c in body.split("|")]
                 if len(cells) < 3:
@@ -186,8 +204,9 @@ def parse(text):
             section = None
         elif name in HEADER_LISTS:
             section = name
-            if value and name in ("Units", "States", "Events"):
-                {"Units": rs.units, "States": rs.states, "Events": rs.events}[name].extend(_split_list(value))
+            if value and name in ("Units", "States", "Events", "Inputs"):
+                {"Units": rs.units, "States": rs.states, "Events": rs.events,
+                 "Inputs": rs.inputs}[name].extend(_split_list(value))
         else:
             rs.problems.append(Finding("N00", "error", number, "header",
                                        f"unknown header '{name}'."))
@@ -233,6 +252,167 @@ def detected_pattern(text):
     if len(found) == 1:
         return found.pop()
     return "Complex"
+
+
+# ---------------------------------------------------------------- guards (0.2)
+
+GUARD_TOKEN = re.compile(r"\s*(\(|\)|[A-Za-z_][A-Za-z0-9_]*|\S)")
+
+
+def parse_guard(text):
+    """Read a guard into a small tree: ('var', name), ('const', bool), ('not', x),
+    ('and', x, y) or ('or', x, y). Raises ValueError with a message."""
+    tokens = [m.group(1) for m in GUARD_TOKEN.finditer(text) if m.group(1)]
+    pos = [0]
+
+    def peek():
+        return tokens[pos[0]] if pos[0] < len(tokens) else None
+
+    def take():
+        tok = peek()
+        pos[0] += 1
+        return tok
+
+    def or_expr():
+        left = and_expr()
+        while peek() == "or":
+            take()
+            left = ("or", left, and_expr())
+        return left
+
+    def and_expr():
+        left = not_expr()
+        while peek() == "and":
+            take()
+            left = ("and", left, not_expr())
+        return left
+
+    def not_expr():
+        if peek() == "not":
+            take()
+            return ("not", not_expr())
+        return atom()
+
+    def atom():
+        tok = take()
+        if tok == "(":
+            inner = or_expr()
+            if take() != ")":
+                raise ValueError("a '(' has no matching ')'")
+            return inner
+        if tok in ("true", "false"):
+            return ("const", tok == "true")
+        if tok is None:
+            raise ValueError("the condition ends too early")
+        if tok in ("and", "or", ")") or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", tok):
+            raise ValueError(f"unexpected '{tok}'")
+        return ("var", tok)
+
+    if not tokens:
+        raise ValueError("the condition is empty")
+    tree = or_expr()
+    if peek() is not None:
+        raise ValueError(f"unexpected '{peek()}'")
+    return tree
+
+
+def guard_names(tree):
+    if tree[0] == "var":
+        return {tree[1]}
+    if tree[0] == "const":
+        return set()
+    return set().union(*(guard_names(t) for t in tree[1:]))
+
+
+def eval_guard(tree, values):
+    kind = tree[0]
+    if kind == "var":
+        return values[tree[1]]
+    if kind == "const":
+        return tree[1]
+    if kind == "not":
+        return not eval_guard(tree[1], values)
+    if kind == "and":
+        return eval_guard(tree[1], values) and eval_guard(tree[2], values)
+    return eval_guard(tree[1], values) or eval_guard(tree[2], values)
+
+
+def _witness(a, b):
+    """An assignment of the inputs that makes both guards true, or None.
+    Returns 'too many' when the pair uses more inputs than MAX_GUARD_INPUTS."""
+    names = sorted(guard_names(a) | guard_names(b))
+    if len(names) > MAX_GUARD_INPUTS:
+        return "too many"
+    for n in range(2 ** len(names)):
+        values = {name: bool(n >> i & 1) for i, name in enumerate(names)}
+        if eval_guard(a, values) and eval_guard(b, values):
+            return values
+    return None
+
+
+def _check_guards(rs, add):
+    """N00 for unreadable guard and priority lines; N17 for events that can hold
+    on the same step from one state and lead to different next states."""
+    gline = rs.header_lines.get("Guards", 1)
+    if rs.guards and not rs.inputs:
+        add(Finding("N00", "error", gline, "Guards", "guards need an Inputs header."))
+    trees = {}
+    for event, (text, line) in rs.guards.items():
+        if rs.events and event not in rs.events:
+            add(Finding("N00", "error", line, event, f"the guard names '{event}', which isn't in Events."))
+            continue
+        try:
+            tree = parse_guard(text)
+        except ValueError as e:
+            add(Finding("N00", "error", line, event, f"the guard can't be read: {e}."))
+            continue
+        unknown = sorted(guard_names(tree) - set(rs.inputs))
+        if unknown:
+            add(Finding("N00", "error", line, event,
+                        f"the guard uses {', '.join(unknown)}, which isn't in Inputs."))
+            continue
+        trees[event] = tree
+    for state, (order, line) in rs.priorities.items():
+        if state not in rs.states:
+            add(Finding("N00", "error", line, state, f"Priorities names '{state}', which isn't in States."))
+        for event in order:
+            if event not in rs.events:
+                add(Finding("N00", "error", line, state,
+                            f"Priorities names '{event}', which isn't in Events."))
+    if not rs.guards:
+        return
+    for event in rs.events:
+        if event not in rs.guards:
+            add(Finding("N17", "warning", gline, event,
+                        f"the event '{event}' has no guard, so overlaps with it can't be checked."))
+
+    def target(row):
+        return row.state if row.next == "Same" else row.next
+
+    for state in rs.states:
+        rows = [r for r in rs.table if r.state == state and r.event in trees
+                and r.next != "n/a" and not BRACKET.fullmatch(r.next)]
+        order = rs.priorities.get(state, ([], 0))[0]
+        for i, a in enumerate(rows):
+            for b in rows[i + 1:]:
+                if target(a) == target(b):
+                    continue
+                if a.event in order and b.event in order:
+                    continue
+                w = _witness(trees[a.event], trees[b.event])
+                where = f"{state} | {a.event} + {b.event}"
+                if w == "too many":
+                    add(Finding("N17", "warning", b.line, where,
+                                f"the two guards use more than {MAX_GUARD_INPUTS} inputs; "
+                                "overlap not checked."))
+                elif w is not None:
+                    shown = ", ".join(f"{k} {'true' if v else 'false'}" for k, v in w.items()) or "always"
+                    ra = f" ({', '.join(a.refs)})" if a.refs else ""
+                    rb = f" ({', '.join(b.refs)})" if b.refs else ""
+                    add(Finding("N17", "error", b.line, where,
+                                f"'{a.event}' goes to {a.next}{ra} and '{b.event}' to {b.next}{rb}, "
+                                f"and both can hold on one step, for example when {shown}. "
+                                f"Say which wins under Priorities, or narrow a guard."))
 
 
 # ---------------------------------------------------------------- rules
@@ -372,6 +552,10 @@ def check(rs):
     # N12 to N14 state table
     if rs.table or rs.states or rs.events:
         _check_table(rs, add)
+
+    # N00 and N17 guards and priorities (0.2)
+    if rs.inputs or rs.guards or rs.priorities:
+        _check_guards(rs, add)
 
     # N15 open values, listed as questions
     for r in rs.requirements:

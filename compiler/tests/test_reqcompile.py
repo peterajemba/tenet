@@ -166,5 +166,59 @@ class EndToEnd(unittest.TestCase):
         self.assertNotIn("[FAIL]", result.stdout)
 
 
+# ---------------------------------------------------------------- 0.2 priorities
+
+GUARDS = os.path.join(ROOT, "notation", "examples", "robot_guards_settled.tenet")
+
+
+class Priorities(unittest.TestCase):
+
+    def build(self, text=None):
+        return reqcompile.compile_text(text if text is not None else read(GUARDS), GUARDS)
+
+    def test_each_deciding_priority_becomes_a_test(self):
+        names = [t[1] for t in self.build().tests if t[0] == "Priorities"]
+        self.assertEqual(names, ["test_R12_R20_priority_moving_gate_opens_over_battery_low",
+                                 "test_R12_R20_priority_docking_gate_opens_over_battery_low"])
+
+    def test_priority_test_sets_both_events_and_checks_the_winner(self):
+        code = self.build().tests_py()
+        self.assertIn("steps.when_events(world, ['Gate opens', 'Battery low'])", code)
+        self.assertIn("steps.then_state(world, 'Stopped')", code)
+        self.assertIn("class Priorities(unittest.TestCase):", code)
+        compile(code, "test_robot_guards_settled.py", "exec")
+
+    def test_priority_needs_a_step_and_shows_in_the_feature(self):
+        build = self.build()
+        self.assertIn("when_events", build.steps)
+        self.assertIn("Scenario Outline: Priorities", build.feature())
+        self.assertIn("| Moving | Gate opens | Battery low | Stopped | R12, R20 |", build.feature())
+
+    def test_priority_tests_trace_to_both_requirements(self):
+        trace = self.build().trace_md()
+        self.assertIn("test_R12_R20_priority_moving_gate_opens_over_battery_low", trace)
+
+    def test_priority_that_decides_nothing_is_skipped(self):
+        text = read(GUARDS).replace("  Moving | Battery low | Docking | R20", "  Moving | Battery low | Stopped | R20")
+        names = [t[1] for t in self.build(text).tests if t[0] == "Priorities"]
+        self.assertNotIn("test_R12_R20_priority_moving_gate_opens_over_battery_low", names)
+
+    def test_events_that_cannot_happen_together_are_skipped(self):
+        text = read(GUARDS).replace("  Battery low: battery_low\n", "  Battery low: battery_low and not gate_open\n")
+        self.assertEqual([t for t in self.build(text).tests if t[0] == "Priorities"], [])
+
+    def test_a_set_without_priorities_compiles_as_before(self):
+        self.assertEqual([t for t in reqcompile.compile_text(read(GATE), GATE).tests
+                          if t[0] == "Priorities"], [])
+
+    def test_a_clash_without_a_priority_is_not_compiled(self):
+        raw = os.path.join(ROOT, "notation", "examples", "robot_guards.tenet")
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run([sys.executable, os.path.join(COMPILER, "reqcompile.py"), raw,
+                                     "--out", tmp], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("N17 error", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

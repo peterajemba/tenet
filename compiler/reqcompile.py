@@ -11,6 +11,8 @@ errors (--force builds anyway). Then it writes, into DIR:
 - test_SET.py: one test per requirement and one per state table cell, as
   plain unittest code. Each test names its requirement IDs in its name and in
   a "Covers:" line, so tools/trace_check.py can trace it.
+- Tenet 0.2: one more test for each priority, where two events of one state
+  happen on the same step and the event that wins decides the next state.
 - steps_SET.py: the steps the tests call, such as when_the_gate_is_opened.
   Steps are where a person, or an agent, connects the words to the system.
   The compiler writes a stub for each new step and never changes a step that
@@ -39,7 +41,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "notation"))
 
 import reqcheck  # noqa: E402
 
-COMPILER_VERSION = "0.1"
+COMPILER_VERSION = "0.2"
 CLAUSE = re.compile(r"^(WHEN|WHILE|IF|WHERE)\s+(.*?),\s+(THEN\s+)?")
 KIND = {"WHEN": "when", "IF": "when", "WHILE": "given", "WHERE": "given"}
 NUMBER_WITH_UNIT = re.compile(r"(?<![\w.\-])(\d+(?:\.\d+)?)(?=\s*%|\s+[^\s\d])")
@@ -132,6 +134,7 @@ class Build:
         for r in self.rs.requirements:
             self.compile_requirement(r)
         self.compile_table()
+        self.compile_priorities()
         return self
 
     def compile_requirement(self, r):
@@ -180,6 +183,61 @@ class Build:
                 name = f"test_{refs}_table_{slug(row.state, 20)}_{slug(row.event, 30)}"
             self.tests.append(("StateTable", name, doc, body, covers))
 
+    def priority_pairs(self):
+        """(state, winner row, loser row) for each priority that decides a next state:
+        both rows exist, they lead to different states, and, where guards are given,
+        both events can happen on one step."""
+        trees = {}
+        for event, (text, _) in self.rs.guards.items():
+            try:
+                trees[event] = reqcheck.parse_guard(text)
+            except ValueError:
+                pass
+        pairs = []
+        for state, (order, _) in self.rs.priorities.items():
+            rows = {r.event: r for r in self.rs.table
+                    if r.state == state and r.next != "n/a" and not reqcheck.BRACKET.search(r.next)}
+            for i, first in enumerate(order):
+                for second in order[i + 1:]:
+                    a, b = rows.get(first), rows.get(second)
+                    if not a or not b:
+                        continue
+                    target = (lambda r: r.state if r.next == "Same" else r.next)
+                    if target(a) == target(b):
+                        continue
+                    if first in trees and second in trees and \
+                            reqcheck._witness(trees[first], trees[second]) is None:
+                        continue
+                    pairs.append((state, a, b))
+        return pairs
+
+    def compile_priorities(self):
+        pairs = self.priority_pairs()
+        if not pairs:
+            return
+        self.steps.setdefault("given_state", (["world", "state"], "GIVEN the system is in a state",
+                                              ["state table"]))
+        self.steps.setdefault("then_state", (["world", "state"], "THEN the system is in a state",
+                                             ["state table"]))
+        self.steps.setdefault("when_events", (["world", "events"],
+                                              "WHEN several events in the state table happen on the same step",
+                                              ["priorities"]))
+        for state, a, b in pairs:
+            covers = list(dict.fromkeys(a.refs + b.refs))
+            expected = a.state if a.next == "Same" else a.next
+            doc = [f"Priority in {state}: {a.event} > {b.event}",
+                   f"Both happen on one step; {a.event} wins, so the next state is {expected}.",
+                   "", f"Covers: {', '.join(covers) if covers else 'none'}"]
+            body = ["world = steps.World()",
+                    f"steps.given_state(world, {_pyrepr(state)})",
+                    f"steps.when_events(world, {_pyrepr([a.event, b.event])})",
+                    f"steps.then_state(world, {_pyrepr(expected)})"]
+            refs = "_".join(re.sub(r"\W", "_", c) for c in covers)
+            name = f"test_priority_{slug(state, 20)}_{slug(a.event, 20)}_over_{slug(b.event, 20)}"
+            if refs:
+                name = f"test_{refs}_" + name[len("test_"):]
+            self.tests.append(("Priorities", name, doc, body, covers))
+
     # ------------------------------------------------------------ writers
 
     def tests_py(self):
@@ -189,7 +247,7 @@ class Build:
                self.header(), "import os", "import sys", "import unittest", "",
                "sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))",
                "", f"import steps_{self.stem} as steps  # noqa: E402", ""]
-        for cls in ("Requirements", "StateTable"):
+        for cls in ("Requirements", "StateTable", "Priorities"):
             tests = [t for t in self.tests if t[0] == cls]
             if not tests:
                 continue
@@ -254,6 +312,17 @@ class Build:
             for row in rows:
                 nxt = row.state if row.next == "Same" else row.next
                 out.append(f"      | {row.state} | {row.event} | {nxt} | {', '.join(row.refs)} |")
+            out.append("")
+        pairs = self.priority_pairs()
+        if pairs:
+            out += ["  Scenario Outline: Priorities", "    Given the system is <state>",
+                    "    When <first> and <second> happen on the same step",
+                    "    Then the system is <next>", "", "    Examples:",
+                    "      | state | first | second | next | covers |"]
+            for state, a, b in pairs:
+                nxt = a.state if a.next == "Same" else a.next
+                covers = ", ".join(dict.fromkeys(a.refs + b.refs))
+                out.append(f"      | {state} | {a.event} | {b.event} | {nxt} | {covers} |")
             out.append("")
         return "\n".join(out)
 
@@ -320,9 +389,11 @@ def main(argv):
     for name in write(build, out_dir):
         print(f"wrote {os.path.join(out_dir, name)}")
     req_tests = sum(1 for t in build.tests if t[0] == "Requirements")
-    table_tests = len(build.tests) - req_tests
+    priority_tests = sum(1 for t in build.tests if t[0] == "Priorities")
+    table_tests = len(build.tests) - req_tests - priority_tests
     unsettled = sum(1 for r in build.rs.requirements if open_values(r))
-    print(f"{req_tests} requirement tests, {table_tests} state table tests, "
+    extra = f", {priority_tests} priority tests" if priority_tests else ""
+    print(f"{req_tests} requirement tests, {table_tests} state table tests{extra}, "
           f"{len(build.steps)} steps, {unsettled} requirements not settled")
     return 0
 

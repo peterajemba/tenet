@@ -231,5 +231,136 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(self.run_cli("robot_flawed.tenet").returncode, 1)
 
 
+# ---------------------------------------------------------------- 0.2 guards (N17)
+
+GUARDED = """Tenet: 0.2
+System: Robot
+
+Glossary:
+  Robot: one warehouse robot.
+  Gate: the only door into the Zone.
+  Zone: the fenced work area.
+  Stop: come to a full stop and hold position.
+
+States: Moving, Stopped, Docking
+Events: Gate opens, Battery low
+
+Inputs: gate_open, battery_low
+
+Guards:
+  Gate opens: gate_open
+  Battery low: battery_low
+
+State table:
+  Moving | Gate opens | Stopped | R1
+  Moving | Battery low | Docking |
+  Stopped | Gate opens | Same | R1
+  Stopped | Battery low | Same |
+  Docking | Gate opens | Stopped | R1
+  Docking | Battery low | Same |
+"""
+
+
+def guarded(text=GUARDED):
+    return reqcheck.check_text(text + req(GOOD, risk="High", extra=HIGH))
+
+
+def n17(found):
+    return [f for f in found if f.rule == "N17"]
+
+
+class GuardRules(unittest.TestCase):
+
+    def test_overlapping_events_with_different_next_states_warn(self):
+        found = n17(guarded())
+        self.assertEqual([f.where for f in found],
+                         ["Moving | Gate opens + Battery low", "Docking | Gate opens + Battery low"])
+        self.assertEqual({f.severity for f in found}, {"error"})
+        self.assertIn("battery_low true, gate_open true", found[0].message)
+
+    def test_same_next_state_is_no_conflict(self):
+        # Stopped: both rows say Same, so they agree.
+        self.assertNotIn("Stopped | Gate opens + Battery low", [f.where for f in n17(guarded())])
+
+    def test_same_means_the_row_state(self):
+        text = GUARDED.replace("Moving | Battery low | Docking |", "Moving | Battery low | Stopped |")
+        self.assertNotIn("Moving | Gate opens + Battery low", [f.where for f in n17(guarded(text))])
+
+    def test_disjoint_guards_are_no_conflict(self):
+        text = GUARDED.replace("Battery low: battery_low", "Battery low: battery_low and not gate_open")
+        self.assertEqual(n17(guarded(text)), [])
+
+    def test_priorities_settle_a_conflict(self):
+        text = GUARDED.replace("\nState table:", "\nPriorities:\n  Moving: Gate opens > Battery low\n"
+                               "  Docking: Gate opens > Battery low\n\nState table:")
+        found = guarded(text)
+        self.assertEqual(n17(found), [])
+        self.assertEqual([f for f in found if f.rule == "N00"], [])
+
+    def test_open_and_na_rows_are_skipped(self):
+        text = GUARDED.replace("Moving | Battery low | Docking |", "Moving | Battery low | [owner] |")
+        text = text.replace("Docking | Battery low | Same |", "Docking | Battery low | n/a |")
+        self.assertEqual(n17(guarded(text)), [])
+
+    def test_event_without_a_guard_warns(self):
+        text = GUARDED.replace("  Battery low: battery_low\n", "")
+        found = n17(guarded(text))
+        self.assertEqual([f.where for f in found], ["Battery low"])
+        self.assertIn("has no guard", found[0].message)
+        self.assertEqual(found[0].severity, "warning")
+
+    def test_unreadable_guard_is_n00(self):
+        text = GUARDED.replace("Battery low: battery_low", "Battery low: battery_low and (gate_open")
+        found = [f for f in guarded(text) if f.rule == "N00"]
+        self.assertEqual(len(found), 1)
+        self.assertIn("no matching ')'", found[0].message)
+
+    def test_guard_with_unknown_input_is_n00(self):
+        text = GUARDED.replace("Battery low: battery_low", "Battery low: battery_flat")
+        found = [f for f in guarded(text) if f.rule == "N00"]
+        self.assertIn("battery_flat, which isn't in Inputs", found[0].message)
+
+    def test_guard_for_unknown_event_is_n00(self):
+        text = GUARDED.replace("  Battery low: battery_low\n", "  Battery low: battery_low\n  Fire alarm: gate_open\n")
+        self.assertIn("isn't in Events", [f for f in guarded(text) if f.rule == "N00"][0].message)
+
+    def test_guards_need_inputs(self):
+        text = GUARDED.replace("Inputs: gate_open, battery_low\n", "")
+        messages = [f.message for f in guarded(text) if f.rule == "N00"]
+        self.assertIn("guards need an Inputs header.", messages)
+
+    def test_priority_naming_unknown_event_is_n00(self):
+        text = GUARDED.replace("\nState table:", "\nPriorities:\n  Moving: Gate opens > Fire alarm\n\nState table:")
+        self.assertIn("'Fire alarm', which isn't in Events", " ".join(f.message for f in guarded(text)))
+
+    def test_guard_operators_and_constants(self):
+        tree = reqcheck.parse_guard("not (a or b) and true")
+        self.assertTrue(reqcheck.eval_guard(tree, {"a": False, "b": False}))
+        self.assertFalse(reqcheck.eval_guard(tree, {"a": True, "b": False}))
+        self.assertEqual(reqcheck.guard_names(tree), {"a", "b"})
+
+    def test_too_many_inputs_are_not_enumerated(self):
+        names = [f"x{n}" for n in range(reqcheck.MAX_GUARD_INPUTS + 1)]
+        text = GUARDED.replace("Inputs: gate_open, battery_low", "Inputs: gate_open, battery_low, " + ", ".join(names))
+        text = text.replace("Battery low: battery_low", "Battery low: " + " and ".join(names))
+        found = n17(guarded(text))
+        self.assertIn("overlap not checked", found[0].message)
+        self.assertEqual(found[0].severity, "warning")
+
+    def test_a_set_without_guards_is_unchanged(self):
+        found = reqcheck.check_text(HEADER + TABLE + req(GOOD, risk="High", extra=HIGH))
+        self.assertEqual(n17(found), [])
+
+    def test_guard_examples(self):
+        def cli(name):
+            path = os.path.join(NOTATION, "examples", name)
+            return subprocess.run([sys.executable, os.path.join(NOTATION, "reqcheck.py"), path],
+                                  capture_output=True, text=True)
+        raw, settled = cli("robot_guards.tenet"), cli("robot_guards_settled.tenet")
+        self.assertEqual(raw.returncode, 1)  # a clash fails the check
+        self.assertIn("2 errors, 0 warnings", raw.stdout)
+        self.assertIn("0 errors, 0 warnings, 0 open values", settled.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

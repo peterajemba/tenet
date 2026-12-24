@@ -43,6 +43,9 @@ python tools/trace_check.py compiler/examples/gate_robot.tenet compiler/examples
   seconds" share one step, `..._for_n_seconds(world, n)`.
 - Each state table cell becomes a test: Given the state, When the event, Then
   the next state. Cells marked n/a are skipped.
+- In Tenet 0.2, each priority that decides a next state becomes a test: Given
+  the state, When both events happen on the same step (`when_events`), Then
+  the winner's next state. Pairs whose guards can't hold together are skipped.
 - A requirement with an open value in its Text, Measures or Verify compiles to
   a test that fails and names the value, because it can't be verified yet.
 - Every file records the compiler version and a hash of the set, and the same

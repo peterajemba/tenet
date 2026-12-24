@@ -266,5 +266,75 @@ class AskLoop(unittest.TestCase):
             self.assertTrue(os.path.exists(out))
 
 
+# ---------------------------------------------------------------- 0.2 guards
+
+GUARDED = HEADER.replace("Tenet: 0.1", "Tenet: 0.2") + """
+States: Moving, Stopped, Docking
+Events: Gate opens, Battery low
+
+Inputs: gate_open, battery_low
+
+Guards:
+  Gate opens: gate_open
+  Battery low: battery_low
+
+State table:
+  Moving | Gate opens | Stopped | R1
+  Moving | Battery low | Docking |
+  Stopped | Gate opens | Same | R1
+  Stopped | Battery low | Same |
+  Docking | Gate opens | Stopped | R1
+  Docking | Battery low | Same |
+""" + req(GOOD, risk="High", extra="Source: workshop\nWhy: people enter by the Gate.\nVerify: Test: open the Gate.\n")
+
+KEY_MOVING = "guard-overlap:Moving|Gate opens+Battery low"
+KEY_DOCKING = "guard-overlap:Docking|Gate opens+Battery low"
+
+
+class Guards(unittest.TestCase):
+
+    def test_overlap_becomes_a_question(self):
+        result = run(GUARDED)
+        self.assertIn(KEY_MOVING, keys(result))
+        self.assertIn(KEY_DOCKING, keys(result))
+        q = [q for q in result.questions if q.key == KEY_MOVING][0]
+        self.assertEqual(q.options, ["Gate opens wins", "Battery low wins"])
+
+    def test_answer_adds_a_priority_and_settles(self):
+        result = run(GUARDED, answers={KEY_MOVING: "Gate opens wins", KEY_DOCKING: "1"})
+        self.assertEqual(result.model.priorities["Moving"][0], ["Gate opens", "Battery low"])
+        self.assertNotIn(KEY_MOVING, keys(result))
+        self.assertNotIn(KEY_DOCKING, keys(result))
+        merged = reconcile.render_notation(result.model)
+        self.assertIn("Priorities:\n  Moving: Gate opens > Battery low", merged)
+        again = reqcheck.check_text(merged)
+        self.assertEqual([f for f in again if f.rule in ("N00", "N17")], [])
+
+    def test_other_answer_puts_the_winner_first(self):
+        result = run(GUARDED, answers={KEY_MOVING: "Battery low wins"})
+        self.assertEqual(result.model.priorities["Moving"][0], ["Battery low", "Gate opens"])
+
+    def test_render_keeps_inputs_and_guards(self):
+        merged = reconcile.render_notation(run(GUARDED).model)
+        self.assertIn("Inputs: gate_open, battery_low", merged)
+        self.assertIn("Guards:\n  Gate opens: gate_open\n  Battery low: battery_low", merged)
+
+    def test_missing_guard_question_and_answer(self):
+        text = GUARDED.replace("  Battery low: battery_low\n", "")
+        result = run(text)
+        self.assertIn("guard:Battery low", keys(result))
+        result = run(text, answers={"guard:Battery low": "battery_low"})
+        self.assertNotIn("guard:Battery low", keys(result))
+        self.assertIn(KEY_MOVING, keys(result))
+
+    def test_two_sets_with_different_guards_ask_which(self):
+        other = GUARDED.replace("Battery low: battery_low", "Battery low: battery_low and not gate_open")
+        result = run(GUARDED, other)
+        self.assertIn("guard-clash:Battery low", keys(result))
+        result = run(GUARDED, other, answers={"guard-clash:Battery low": "2"})
+        self.assertEqual(result.model.guards["Battery low"][0], "battery_low and not gate_open")
+        self.assertNotIn(KEY_MOVING, keys(result))
+
+
 if __name__ == "__main__":
     unittest.main()
