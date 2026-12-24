@@ -1,8 +1,8 @@
-# Tenet, version 0.2 (draft)
+# Tenet, version 0.2
 
 *What must hold, written so it can be checked.*
 
-> **Draft.** Version 0.2 is proposed, not released. It adds guards, priorities and rule N17 (sections 4.5 and 8). Everything a 0.1 file can say means the same in 0.2, and every 0.1 file stays valid.
+> **New in 0.2:** guards, priorities and rule N17 (sections 4.5 and 8). Everything a 0.1 file can say means the same in 0.2, and every 0.1 file stays valid.
 
 Copyright (c) 2026 Peter Ajemba.
 
@@ -190,7 +190,7 @@ Guards are optional. A set without them is read as in 0.1. When a set has guards
 6. Every capitalized word or phrase, other than a keyword or the article at the start, must be a glossary term. A term’s plain endings count as the term: Stop, Stops, Stopped, Stopping.
 7. Every number must have a unit. A percent sign counts as a unit. Common units are built in, and the Units header adds more.
 8. The text should name things again instead of using the pronouns it, its, they, them, their, this, these or those.
-9. The text should avoid words that can’t be tested, such as fast, quickly, easy, intuitive, smoothly, appropriate, as needed, where possible, real time and and/or. The checker’s watch list is the full list for version 0.1.
+9. The text should avoid words that can’t be tested, such as fast, quickly, easy, intuitive, smoothly, appropriate, as needed, where possible, real time and and/or. The checker’s watch list is the full list for version 0.2, unchanged from 0.1.
 10. A value nobody has settled yet goes in square brackets: `within [2] seconds`, `Source: [site safety officer]`.
 
 “That” is left off the pronoun list on purpose. Fixed rules can’t tell “that” as a pronoun from “that” starting a clause, so a reviewer checks it.
@@ -292,7 +292,7 @@ Neither is part of the spec itself; the reconciler and the compiler in this repo
 
 ## 12. Open questions for the next version
 
-- **High-risk without a table:** version 0.1 lets a high-risk requirement skip the state table with `Table: none` and a reason, such as a speed limit that holds in every state. Keep that, or require a table row always?
+- **High-risk without a table:** Tenet lets a high-risk requirement skip the state table with `Table: none` and a reason, such as a speed limit that holds in every state. Keep that, or require a table row always?
 - **Watch list:** the list is a first cut. Which other words do teams misuse often enough to belong on it?
 
 ## Sources
