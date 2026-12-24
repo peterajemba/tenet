@@ -376,3 +376,49 @@ class InputRulesMerge(unittest.TestCase):
         result = reconcile.reconcile([("a", reqcheck.parse(a)), ("b", reqcheck.parse(b))], {})
         text = reconcile.render_notation(result.model)
         self.assertIn("Input rules:\n  not (gate_open and battery_low)\n  true\n", text)
+
+
+# ---------------------------------------------------------------- 0.4 draft (builder questions)
+
+BUILDER = os.path.join(EXAMPLES, "builder_questions.txt")
+
+
+class BuilderQuestions(unittest.TestCase):
+
+    def notes(self, answers=None):
+        answers = answers if answers is not None else {}
+        result = reconcile.reconcile(reconcile.load(example_paths()), answers)
+        return result, reconcile.match_builder_notes(result, answers, reconcile.read_questions(BUILDER))
+
+    def test_file_is_read_with_why_lines(self):
+        notes = reconcile.read_questions(BUILDER)
+        self.assertEqual([n.key for n in notes], ["cell-conflict:Moving|Gate opens", "overlap:R4+R12",
+                                                  "unit:R20:20", "ask:R8"])
+        self.assertIn("safe reading", notes[0].why)
+        self.assertEqual(notes[3].line, 9)
+
+    def test_before_the_owner_answers_they_sit_beside_open_questions(self):
+        _, notes = self.notes()
+        self.assertEqual([n.status for n in notes], ["open", "open", "open", "new"])
+
+    def test_after_the_owner_answers_differences_show(self):
+        answers = reconcile.read_answers(os.path.join(EXAMPLES, "answers.txt"))
+        _, notes = self.notes(answers)
+        self.assertEqual([n.status for n in notes], ["agreed", "answered", "agreed", "new"])
+        self.assertEqual(notes[1].owner, "R12 wins")
+
+    def test_builder_answers_are_never_applied(self):
+        result, _ = self.notes()
+        plain = reconcile.reconcile(reconcile.load(example_paths()), {})
+        self.assertEqual(reconcile.render_notation(result.model), reconcile.render_notation(plain.model))
+        self.assertEqual(len(result.questions), len(plain.questions))
+
+    def test_report_lists_them(self):
+        answers = reconcile.read_answers(os.path.join(EXAMPLES, "answers.txt"))
+        result, notes = self.notes(answers)
+        text = reconcile.render_report(result, notes)
+        self.assertIn("Builder answers that differ from the owner's:", text)
+        self.assertIn("[overlap:R4+R12] assumed: R4 wins.", text)
+        self.assertIn("The owner's answer: R12 wins.", text)
+        self.assertIn("Decisions the set doesn't ask about:", text)
+        self.assertIn("Builder answers that match the owner's: 2", text)
