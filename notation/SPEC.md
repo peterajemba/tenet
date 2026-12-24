@@ -172,7 +172,7 @@ Guards are optional. A set without them is read as in 0.1, but the checker can't
 
 ### 4.6 Input rules (proposed for 0.4)
 
-Guards say when each event holds, but some combinations of inputs can't happen at all: a lift's car can't be called from above and below by one button, and a gate can't be open while its lock is shut. Without a way to say so, the checker reports clashes on steps that never come. An input rule says which inputs can't be true together:
+Guards say when each event holds, but some combinations of inputs can't happen at all: a door can't be fully open and fully shut at once, and a gate can't be open while its lock is shut. Without a way to say so, the checker reports clashes on steps that never come. An input rule says which inputs can't be true together:
 
 ```text
 Input rules:
