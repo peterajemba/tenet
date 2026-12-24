@@ -222,7 +222,8 @@ class Example(unittest.TestCase):
         self.assertEqual(result.unused, [])
         merged = reconcile.render_notation(result.model)
         findings = reqcheck.check_text(merged)
-        self.assertEqual(findings, [])
+        # The example sets have no guards, so the merged set gets only N20's notice (spec 0.3).
+        self.assertEqual([f.rule for f in findings], ["N20"])
         self.assertEqual(reconcile.scores(result),
                          {"well formed": 100, "complete": 100, "testable": 100, "open questions": 0})
 
