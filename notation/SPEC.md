@@ -258,7 +258,7 @@ FILE:LINE: RULE SEVERITY WHERE: MESSAGE
 robot_flawed.tenet:42: N03 error R40: IF with no THEN.
 ```
 
-The last line counts errors, warnings and open values. A checker should exit with code 1 when there is an error and 0 otherwise, so it can run in a build. With `--json`, the reference checker prints the same findings as a list of objects.
+The last line counts errors, warnings and open values. A checker should exit with code 1 when there is an error and 0 otherwise, so it can run in a build. With `--json`, the reference checker prints the same findings as a list of objects. Section 8.4 describes one more line, the ambiguity score, which comes before the counts (proposed for 0.4).
 
 ### 8.2 What the reference checker finds in the flawed example
 
@@ -274,6 +274,20 @@ The clean example, `robot.tenet`, gets no errors and 14 open values. Its table h
 ### 8.3 What the reference checker finds in the guard examples
 
 `robot_guards.tenet` has a Robot that Stops when the Gate opens and drives to its Dock when its Battery is low. Both can happen on one step, so the checker reports two N17 errors, for the Moving and Docking states, and shows `battery_low true, gate_open true` as the step where both hold. `robot_guards_settled.tenet` adds the owner's answer, `Gate opens > Battery low`, in both states, and passes with no findings. The compiler then writes a test for each priority, in which both events happen on one step and the Robot Stops.
+
+### 8.4 The ambiguity score (proposed for 0.4)
+
+When every event has a guard, the reference checker also says how much of the state table's behaviour the set still leaves open, in bits, on a line before the counts:
+
+```text
+Ambiguity: 2.00 bits left open in the state table (Moving 1.00, Docking 1.00).
+```
+
+The score counts the ways the owner could still settle the table. A way to settle it picks a next state for every row whose next state is an open value, and an order of a state's events that keeps its priority line. On each step, the first happening event in that order decides, and a step with no event keeps the state. For each state, the checker counts how many different behaviours its steps can have across all the ways to settle it, over every assignment of the inputs its guards use. The state's share is the base-2 logarithm of that count, and the set's score is the sum of the shares. A set scores 0 exactly when every way to settle it gives the same behaviour.
+
+In the guard example, each of Moving and Docking has one step where the Gate opens and the Battery is low, with two possible next states, so each leaves 1 bit and the set leaves 2. A row whose next state is open, in a set with five states, leaves log2 5, about 2.32 bits, when its event can decide a step. Rows that say `n/a` are left out, as are events that a holding event always beats.
+
+The score isn't a rule: it never fails a check, and it isn't counted in the last line. The checker gives no score for a set without guards, or with an event that has no readable guard, and says why. It skips a state whose guards use more than 16 inputs, or that has too many ways to settle to count, and says which. `--ambiguity` prints the score as JSON, with each state's share.
 
 ## 9. What fixed rules can’t check
 

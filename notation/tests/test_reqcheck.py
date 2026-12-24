@@ -514,3 +514,57 @@ class ExactClashRule(unittest.TestCase):
                     top = {nxt[e] for e in hold if not any(reqcheck._beats(order, o, e) for o in hold)}
                     settled = settled and len(top) <= 1
             self.assertEqual(n17(reqcheck.check(rs)) == [], settled, text)
+
+
+# ---------------------------------------------------------------- 0.4 draft (ambiguity score)
+
+def amb(text):
+    return reqcheck.ambiguity(reqcheck.parse(text + req(GOOD, risk="High", extra=HIGH)))
+
+
+class AmbiguityScore(unittest.TestCase):
+
+    def test_each_unsettled_clash_leaves_one_bit(self):
+        a = amb(GUARDED)
+        self.assertEqual(a["states"], {"Moving": 1.0, "Stopped": 0.0, "Docking": 1.0})
+        self.assertEqual(a["bits"], 2.0)
+
+    def test_settled_set_leaves_nothing_open(self):
+        text = GUARDED.replace("\nState table:", "\nPriorities:\n  Moving: Gate opens > Battery low\n"
+                               "  Docking: Gate opens > Battery low\n\nState table:")
+        self.assertEqual(amb(text)["bits"], 0.0)
+
+    def test_open_next_state_counts_every_state(self):
+        text = GUARDED.replace("Battery low: battery_low", "Battery low: battery_low and not gate_open")
+        text = text.replace("Stopped | Battery low | Same |", "Stopped | Battery low | [owner] |")
+        a = amb(text)
+        self.assertEqual(a["states"]["Stopped"], 1.58)   # log2 of three states
+        self.assertEqual(a["bits"], 1.58)
+
+    def test_a_higher_event_that_always_holds_leaves_nothing_open(self):
+        self.assertEqual(amb(THIRD)["bits"], 0.0)
+
+    def test_no_guards_gives_no_score(self):
+        a = reqcheck.ambiguity(reqcheck.parse(HEADER + TABLE + req(GOOD, risk="High", extra=HIGH)))
+        self.assertIsNone(a["bits"])
+        self.assertEqual(a["reason"], "the set has no guards")
+        self.assertIsNone(reqcheck.ambiguity_line(reqcheck.parse(HEADER + TABLE)))
+
+    def test_event_without_a_guard_gives_no_score(self):
+        a = amb(GUARDED.replace("  Battery low: battery_low\n", ""))
+        self.assertIsNone(a["bits"])
+        self.assertIn("Battery low has no readable guard", a["reason"])
+
+    def test_report_prints_the_score_before_the_counts(self):
+        path = os.path.join(NOTATION, "examples", "robot_guards.tenet")
+        out = subprocess.run([sys.executable, os.path.join(NOTATION, "reqcheck.py"), path],
+                             capture_output=True, text=True).stdout.splitlines()
+        self.assertEqual(out[-2], "Ambiguity: 2.00 bits left open in the state table (Moving 1.00, Docking 1.00).")
+        self.assertTrue(out[-1].startswith("2 errors"))
+
+    def test_ambiguity_flag_prints_json(self):
+        import json
+        path = os.path.join(NOTATION, "examples", "robot_guards_settled.tenet")
+        out = subprocess.run([sys.executable, os.path.join(NOTATION, "reqcheck.py"), path, "--ambiguity"],
+                             capture_output=True, text=True).stdout
+        self.assertEqual(json.loads(out)["bits"], 0.0)
