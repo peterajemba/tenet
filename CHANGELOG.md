@@ -3,7 +3,7 @@
 Spec versions and tool versions are listed together. A spec version changes
 when its rules change; the tools say which spec versions they read.
 
-## Spec 0.2, draft (proposed, not released)
+## Spec 0.2 and tools 0.2 (December 2026)
 
 - Guards: optional `Inputs:` and `Guards:` headers say when each event holds, as a condition over boolean inputs (`not`, `and`, `or`).
 - Priorities: an optional `Priorities:` header says, per state, which of two events that hold together wins.
