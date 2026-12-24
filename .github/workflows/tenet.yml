@@ -33,5 +33,6 @@ jobs:
           mkdir -p /tmp/tenet-build
           python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --out /tmp/tenet-build/merged.tenet
           python notation/reqcheck.py /tmp/tenet-build/merged.tenet
+          python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --questions reconciler/examples/builder_questions.txt
           python compiler/reqcompile.py /tmp/tenet-build/merged.tenet --out /tmp/tenet-build/build
           python tools/trace_check.py compiler/examples/gate_robot.tenet compiler/examples/build --run --strict
