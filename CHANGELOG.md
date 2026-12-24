@@ -3,6 +3,10 @@
 Spec versions and tool versions are listed together. A spec version changes
 when its rules change; the tools say which spec versions they read.
 
+## Unreleased
+
+- Reconciler: an answer to a pair question (`overlap`, `duplicate`, `guard-overlap`) now counts under either order of the pair, so an answers file works whichever set is listed first. A numbered answer keeps the meaning of the options its writer saw.
+
 ## Spec 0.2 and tools 0.2 (December 2026)
 
 - Guards: optional `Inputs:` and `Guards:` headers say when each event holds, as a condition over boolean inputs (`not`, `and`, `or`).
