@@ -3,6 +3,10 @@
 Spec versions and tool versions are listed together. A spec version changes
 when its rules change; the tools say which spec versions they read.
 
+## Unreleased
+
+- Checker (proposed for spec 0.4): N17 checks each state's steps exactly. It tries every assignment of the inputs the state's guards use and reports two rows only when both events hold, no holding event beats either, and they lead to different next states, so a clash that a higher event always settles is no longer reported. With every event guarded, no `n/a` rows and no open next states, a clean N17 now means every step has one next state, and the reverse. Above 16 inputs in a state, it checks pairs as in 0.3. The change only removes findings, so no set that passed now fails.
+
 ## Spec 0.3, checker and reconciler 0.3 (December 2026)
 
 - Checker: rule N18 warns when a row says `n/a` but its event's guard can be true, so the step would have no next state, with an input assignment where it holds; rule N19 warns about a second priority line for one state, which was silently replacing the first, and about an event named twice in one line. Both start as warnings under the policy in section 10 of the spec.
