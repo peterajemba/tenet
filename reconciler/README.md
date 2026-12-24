@@ -44,6 +44,11 @@ round again, because one answer can change the other questions. Press Enter to
 skip a question. Each line of the answers file is `KEY = answer`; you can edit
 it by hand and run again.
 
+A question about a pair, such as `overlap:R12+R4`, names the pair in the order
+the sets were read. An answer written under either order counts, so the same
+answers file works whichever set you list first. A numbered answer keeps the
+meaning of the option list its writer saw.
+
 ## Renders
 
 | `--render` | Shows |
