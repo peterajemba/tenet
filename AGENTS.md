@@ -12,10 +12,11 @@ Tenet):
    yourself. You may propose requirement edits, and you may draft answers in
    `answers.txt` with a comment line saying they are proposed, but the owner
    approves each one before it is used.
-   When you build from a set and have to decide something it leaves open,
-   write the decision in a questions file (`reconciler/README.md`, "Questions
-   from a builder"): `KEY = what you assumed`, with an indented `why:` line,
-   using the reconciler's keys or `ask:` for anything it doesn't ask about.
+   If you are told to build before the owner answers, or find a decision the
+   set doesn't name, don't bury it in the code: write each one in a questions
+   file (`reconciler/README.md`, "Questions from a builder"): `KEY = what you
+   assumed`, with an indented `why:` line, using the reconciler's keys or
+   `ask:` for anything it doesn't ask about.
 3. **Never silence a rule.** Don't change the checker, its watch list or a
    file's fields to make a finding go away. Fix the requirement, or ask.
 4. **Compile before you implement.** Run
