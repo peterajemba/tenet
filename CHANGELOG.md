@@ -3,6 +3,14 @@
 Spec versions and tool versions are listed together. A spec version changes
 when its rules change; the tools say which spec versions they read.
 
+## Spec 0.2, draft (proposed, not released)
+
+- Guards: optional `Inputs:` and `Guards:` headers say when each event holds, as a condition over boolean inputs (`not`, `and`, `or`).
+- Priorities: an optional `Priorities:` header says, per state, which of two events that hold together wins.
+- Checker: rule N17 (warning) for two rows of one state whose events can hold on one step and lead to different next states, with a witness assignment; N00 now also covers unreadable guard and priority lines. Files with no guards are checked as before.
+- Reconciler: asks `guard-overlap`, `guard`, `guard-clash` and `priority-clash` questions; an answer such as `A wins` adds a priority. Merged files keep Inputs, Guards and Priorities, and are written as `Tenet: 0.2`.
+- Examples: `notation/examples/robot_guards.tenet` and `robot_guards_settled.tenet`.
+
 ## Spec 0.1 and tools 0.1 (December 2026, early public release)
 
 - The language is named Tenet. Files end in `.tenet` or `.ten`, and the

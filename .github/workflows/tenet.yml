@@ -17,7 +17,7 @@ jobs:
 
       - name: Check the example sets
         run: |
-          for f in notation/examples/robot.tenet docs/examples/first_set.tenet compiler/examples/gate_robot.tenet; do
+          for f in notation/examples/robot.tenet notation/examples/robot_guards_settled.tenet docs/examples/first_set.tenet compiler/examples/gate_robot.tenet; do
             python notation/reqcheck.py "$f"
           done
 

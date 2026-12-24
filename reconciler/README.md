@@ -74,6 +74,10 @@ it by hand and run again.
 | `cell:STATE|EVENT` | An empty state table cell |
 | `way-out:STATE` | No event leads out of a state |
 | `open:...` | A value in square brackets |
+| `guard-overlap:STATE|A+B` | Two events can happen on one step in STATE and lead to different next states (0.2). The answer `A wins` adds `A > B` to that state's Priorities |
+| `guard:EVENT` | A set has guards, but EVENT has none (0.2). The answer is the guard |
+| `guard-clash:EVENT` | Two sets give EVENT different guards (0.2) |
+| `priority-clash:STATE` | Two sets give STATE different priority orders (0.2) |
 
 Two fixes need no owner and are made for you: a keyword written in lower case
 is put in capitals, and the Pattern field is set to match the keywords.

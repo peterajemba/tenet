@@ -134,7 +134,7 @@ def merge(sets, answers, used):
             if s not in model.systems:
                 model.systems.append(s)
         for target, items in ((model.units, rs.units), (model.states, rs.states),
-                              (model.events, rs.events)):
+                              (model.events, rs.events), (model.inputs, rs.inputs)):
             for item in items:
                 if item not in target:
                     target.append(item)
@@ -158,6 +158,31 @@ def merge(sets, answers, used):
                 chosen = _choice(answer, options) or answer
                 model.glossary[term] = chosen
                 changes.append(f"Glossary: '{term}' now means: {chosen}")
+
+    # guards and priorities (0.2): the same event or state given two ways
+    for attr, kind, ask_text in (
+            ("guards", "guard-clash", "'{k}' has {n} guards ({src}). Which is right? Pick one, or write a new guard."),
+            ("priorities", "priority-clash", "State {k} has {n} priority orders ({src}). Which is right?")):
+        found = {}
+        for name, rs in sets:
+            for k, (value, line) in getattr(rs, attr).items():
+                text = value if attr == "guards" else " > ".join(value)
+                found.setdefault(k, [])
+                if all(_norm(text) != _norm(t) for t, _, _ in found[k]):
+                    found[k].append((text, line, name))
+        for k, options in found.items():
+            chosen = options[0][0]
+            if len(options) > 1:
+                texts = [t for t, _, _ in options]
+                answer = ask(Question(f"{kind}:{k}", kind, ask_text.format(
+                    k=k, n=len(options), src=", ".join(n for _, _, n in options)), texts))
+                if answer:
+                    chosen = _choice(answer, texts) or answer
+                    changes.append(f"{attr.capitalize()[:-1] if attr == 'guards' else 'Priority'}: {k} is now {chosen}")
+            if attr == "guards":
+                model.guards[k] = (chosen, options[0][1])
+            else:
+                model.priorities[k] = ([e.strip() for e in chosen.split(">") if e.strip()], options[0][1])
 
     # state table: the same cell filled two ways
     cells = {}
@@ -332,6 +357,17 @@ def model_questions(model, findings):
         elif f.rule in ("N02", "N03") and f.severity == "error" and r:
             qs.append(Question(f"text:{r.id}", "text",
                                f"{r.id} doesn't fit a pattern ({f.message}) Rewrite its text."))
+        elif f.rule == "N17" and " + " in f.where:
+            state, pair = f.where.split(" | ", 1)
+            a, b = pair.split(" + ", 1)
+            qs.append(Question(f"guard-overlap:{state}|{a}+{b}", "guard-overlap",
+                               f"In state {state}, {f.message.split(' Say which wins')[0]} Which wins? "
+                               "(Or narrow a guard by hand and run again.)",
+                               [f"{a} wins", f"{b} wins"]))
+        elif f.rule == "N17" and "has no guard" in f.message:
+            qs.append(Question(f"guard:{f.where}", "guard",
+                               f"What condition makes '{f.where}' happen? Write it over the Inputs "
+                               f"({', '.join(model.inputs)}) with and, or, not."))
         elif f.rule == "N13":
             state, event = f.where.split(" | ", 1)
             qs.append(Question(f"cell:{state}|{event}", "cell",
@@ -401,6 +437,26 @@ def apply_answer(model, q, answer):
                     r.fields["Agreed"] = (r.get("Agreed") + f"; holds with {other}").strip("; ")
             return f"{a_id} and {b_id} both hold"
         return None
+
+    if kind == "guard-overlap":
+        state, pair = q.key.split(":", 1)[1].split("|", 1)
+        a_ev, b_ev = pair.split("+", 1)
+        choice = _choice(a, q.options)
+        if not choice:
+            return None
+        winner, loser = (a_ev, b_ev) if choice.startswith(a_ev + " ") else (b_ev, a_ev)
+        order, line = model.priorities.get(state, ([], 0))
+        order = [e for e in order if e != winner]
+        at = order.index(loser) if loser in order else len(order)
+        order.insert(at, winner)
+        if loser not in order:
+            order.append(loser)
+        model.priorities[state] = (order, line)
+        return f"Priorities: in {state}, {' > '.join(order)}"
+    if kind == "guard":
+        event = q.key.split(":", 1)[1]
+        model.guards[event] = (a, 0)
+        return f"Guards: '{event}' is {a}"
 
     if kind == "field":
         r = _req(model, parts[1])
@@ -623,6 +679,14 @@ def render_notation(model):
         out.append(f"States: {', '.join(model.states)}")
     if model.events:
         out.append(f"Events: {', '.join(model.events)}")
+    if model.inputs:
+        out += ["", f"Inputs: {', '.join(model.inputs)}"]
+    if model.guards:
+        out += ["", "Guards:"]
+        out += [f"  {e}: {g}" for e, (g, _) in model.guards.items()]
+    if model.priorities:
+        out += ["", "Priorities:"]
+        out += [f"  {st}: {' > '.join(order)}" for st, (order, _) in model.priorities.items()]
     if model.table:
         out += ["", "State table:"]
         for row in sorted(model.table, key=lambda r: (

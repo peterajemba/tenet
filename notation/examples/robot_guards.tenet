@@ -1,0 +1,60 @@
+# An invented warehouse robot, written to Tenet 0.2: its events have guards
+# over boolean inputs, so the checker can see two events that hold on one step.
+# As written, N17 warns twice. robot_guards_settled.tenet adds the owner's
+# priorities and passes clean.
+Tenet: 0.2
+System: Robot
+
+Glossary:
+  Robot: one warehouse robot that carries Shelves inside the Zone.
+  Gate: the only door into the Zone.
+  Zone: the fenced floor area where Robots work.
+  Battery: the Robot's battery.
+  Dock: the charging point in the Zone.
+  Stop: come to a full stop and hold position.
+  Resume: the button an operator presses to restart work.
+
+States: Moving, Stopped, Docking
+Events: Gate opens, Battery low, Resume pressed
+
+Inputs: gate_open, battery_low, resume
+
+Guards:
+  Gate opens: gate_open
+  Battery low: battery_low
+  Resume pressed: resume and not gate_open and not battery_low
+
+State table:
+  Moving | Gate opens | Stopped | R12
+  Moving | Battery low | Docking | R20
+  Moving | Resume pressed | Same |
+  Stopped | Gate opens | Same | R12
+  Stopped | Battery low | Same |
+  Stopped | Resume pressed | Moving | R14
+  Docking | Gate opens | Stopped | R12
+  Docking | Battery low | Same | R20
+  Docking | Resume pressed | Same |
+
+ID: R12
+Text: WHEN the Gate is opened, every Robot in the Zone shall Stop.
+Pattern: Event
+Source: site safety officer
+Why: People enter the Zone only through the Gate.
+Risk: High
+Verify: Test: open the Gate during a run; every Robot Stops.
+
+ID: R14
+Text: WHEN Resume is pressed while the Gate is closed, the Robot shall start moving.
+Pattern: Event
+Source: operations lead
+Why: Work restarts only when nobody can be in the Zone.
+Risk: High
+Verify: Test: Stop the Robot, close the Gate, press Resume; the Robot moves.
+
+ID: R20
+Text: WHEN the Battery is low, the Robot shall drive to the Dock.
+Pattern: Event
+Source: operations lead
+Why: A Robot with a flat Battery blocks an aisle.
+Risk: High
+Verify: Test: set the Battery low during a run; the Robot drives to the Dock.
