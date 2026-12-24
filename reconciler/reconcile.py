@@ -4,6 +4,7 @@ Usage, from the repository root:
 
     python reconciler/reconcile.py FILE.tenet [FILE.tenet ...]
         [--answers ANSWERS.txt] [--ask] [--out MERGED.tenet]
+        [--questions BUILDER_QUESTIONS.txt ...]
         [--render report|questions|notation|text|diagram|scores]
 
 The reconciler:
@@ -26,7 +27,14 @@ shows its KEY. With --ask, the reconciler asks each open question in turn and
 writes your answers to the answers file, then goes round again.
 
 Everything is fixed rules. No AI model takes part, so the same files and
-answers always give the same result. The reconciler can tell you that a set is
+answers always give the same result.
+
+A builder, a person or an agent writing code from a set, can write down the
+decisions it had to make in a questions file, in the same "KEY = answer" form,
+with an optional indented "why:" line under an entry. With --questions, the
+reconciler shows each one beside the question it answers, flags builder answers
+that differ from the owner's, and lists decisions the set doesn't ask about
+(keys that start "ask:"). It never applies a builder's answer: the owner does. The reconciler can tell you that a set is
 well formed and where it needs the owner. It can't tell you that it is right.
 """
 import os
@@ -150,6 +158,87 @@ def _choice(answer, options):
         if a.lower() == option.lower():
             return option
     return None
+
+
+# ---------------------------------------------------------------- builder questions (0.4 draft)
+
+@dataclass
+class BuilderNote:
+    key: str
+    assumed: str
+    why: str
+    source: str
+    line: int
+    status: str = "new"      # open, answered, agreed or new, set by match_builder_notes
+    owner: str = ""          # the owner's answer, when the question was answered
+
+
+def read_questions(path):
+    """Read a builder's questions file: 'KEY = what the builder assumed', each
+    optionally followed by an indented 'why: ...' line."""
+    notes = []
+    with open(path, encoding="utf-8") as f:
+        for number, raw in enumerate(f, start=1):
+            line = raw.rstrip("\n")
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            if raw[:1] in (" ", "\t"):
+                body = line.strip()
+                if notes and body.lower().startswith("why:"):
+                    extra = body[4:].strip()
+                    notes[-1].why = (notes[-1].why + " " + extra).strip()
+                continue
+            if " = " not in line:
+                continue
+            key, assumed = line.split(" = ", 1)
+            notes.append(BuilderNote(key.strip(), assumed.strip(), "", os.path.basename(path), number))
+    return notes
+
+
+def match_builder_notes(result, answers, notes):
+    """Mark each note: open (it answers an open question), answered (the owner answered
+    that question another way), agreed (the owner gave the same answer), or new (the
+    reconciler asks no such question). Returns the notes."""
+    open_keys = {}
+    for q in result.questions:
+        open_keys[q.key] = q
+        other = _swapped_key(q.key)
+        if other:
+            open_keys[other] = q
+    for n in notes:
+        if n.key in open_keys:
+            n.status = "open"
+            continue
+        written = n.key if n.key in result.used else _swapped_key(n.key)
+        if written and written in result.used:
+            n.owner = answers.get(written, "")
+            n.status = "agreed" if _norm(n.owner) == _norm(n.assumed) else "answered"
+    return notes
+
+
+def render_builder_notes(notes):
+    if not notes:
+        return []
+    out = ["", "From builders (shown, never applied; the owner decides):"]
+
+    def line(n):
+        why = f" Why: {n.why}" if n.why else ""
+        return f"  [{n.key}] assumed: {n.assumed}.{why} ({n.source}, line {n.line})"
+
+    groups = (("open", "Open questions a builder answered:"),
+              ("answered", "Builder answers that differ from the owner's:"),
+              ("new", "Decisions the set doesn't ask about:"))
+    for status, title in groups:
+        chosen = [n for n in notes if n.status == status]
+        if chosen:
+            out += ["", title]
+            for n in chosen:
+                out.append(line(n) if status != "answered" else
+                           line(n) + f" The owner's answer: {n.owner}.")
+    agreed = sum(1 for n in notes if n.status == "agreed")
+    if agreed:
+        out += ["", f"Builder answers that match the owner's: {agreed}"]
+    return out
 
 
 # ---------------------------------------------------------------- merging
@@ -819,7 +908,7 @@ def render_diagram(model):
     return "\n".join(out) + "\n"
 
 
-def render_report(result):
+def render_report(result, notes=()):
     out = []
     s = scores(result)
     out.append(f"Scores: well formed {s['well formed']}%, complete {s['complete']}%, "
@@ -834,6 +923,7 @@ def render_report(result):
     if result.unused:
         out += ["", "Answers not used (the question no longer arises):"]
         out += [f"  - {k}" for k in result.unused]
+    out += render_builder_notes(list(notes))
     return "\n".join(out) + "\n"
 
 
@@ -857,6 +947,7 @@ def ask_loop(paths, answers_path, read=input, write=print):
 
 def main(argv):
     paths, answers_path, out_path, render, ask = [], None, None, "report", False
+    question_paths = []
     i = 0
     while i < len(argv):
         arg = argv[i]
@@ -866,6 +957,9 @@ def main(argv):
             out_path, i = argv[i + 1], i + 2
         elif arg == "--render":
             render, i = argv[i + 1], i + 2
+        elif arg == "--questions":
+            question_paths.append(argv[i + 1])
+            i += 2
         elif arg == "--ask":
             ask, i = True, i + 1
         else:
@@ -881,13 +975,18 @@ def main(argv):
         result = ask_loop(paths, answers_path)
     else:
         result = reconcile(load(paths), read_answers(answers_path))
+    notes = []
+    for qpath in question_paths:
+        notes += read_questions(qpath)
+    match_builder_notes(result, read_answers(answers_path), notes)
     if out_path:
         os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
         with open(out_path, "w", encoding="utf-8") as f:
             f.write(render_notation(result.model))
     renders = {
-        "report": lambda: render_report(result),
-        "questions": lambda: "\n".join(q.as_text() for q in result.questions) + "\n",
+        "report": lambda: render_report(result, notes),
+        "questions": lambda: "\n".join([q.as_text() for q in result.questions]
+                                       + render_builder_notes(notes)) + "\n",
         "notation": lambda: render_notation(result.model),
         "text": lambda: render_text(result),
         "diagram": lambda: render_diagram(result.model),

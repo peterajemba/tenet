@@ -49,6 +49,39 @@ the sets were read. An answer written under either order counts, so the same
 answers file works whichever set you list first. A numbered answer keeps the
 meaning of the option list its writer saw.
 
+## Questions from a builder (proposed for 0.4)
+
+Whoever builds from a set, a person or a coding agent, often has to decide
+something the set leaves open. A questions file writes those decisions down
+in a form the reconciler reads, so the owner sees them instead of finding
+them in the code later:
+
+```text
+# KEY = what the builder assumed, with an optional indented why line.
+cell-conflict:Moving|Gate opens = Stopped
+  why: stopping is the safe reading of the two sets.
+overlap:R4+R12 = R4 wins
+ask:R8 = the Heartbeat timer starts again after Resume
+  why: neither set says what happens to the timer once a Robot moves again.
+```
+
+Use the reconciler's own keys (`--render questions` lists them) for the
+questions it asks, and write the chosen option's text, not its number. For a
+decision the reconciler doesn't ask about, start the key with `ask:` and name
+the requirement or the `STATE|EVENT` cell it concerns.
+
+```
+python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --questions reconciler/examples/builder_questions.txt
+```
+
+The report then lists, under "From builders", the open questions a builder
+answered, the builder answers that differ from the owner's, and the decisions
+the set doesn't ask about, each with the file and line it came from. In the
+example, the builder chose R4 where the owner chose R12, and made one decision,
+about the Heartbeat timer, that neither set asks about. The reconciler never
+applies a builder's answer. To accept one, the owner copies the line into the
+answers file. `--questions` can be given more than once, one file per builder.
+
 ## Renders
 
 | `--render` | Shows |
