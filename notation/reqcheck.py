@@ -582,6 +582,16 @@ def check(rs):
     if rs.inputs or rs.guards or rs.priorities:
         _check_guards(rs, add)
 
+    # N20 a state table whose clashes can't be checked, because no event has a guard (0.3)
+    if rs.table and not rs.guards:
+        diverging = _diverging_states(rs)
+        if diverging:
+            shown = ", ".join(diverging[:3]) + (" and others" if len(diverging) > 3 else "")
+            add(Finding("N20", "warning", rs.header_lines.get("State table", 1), "State table",
+                        f"the set has no guards, so the checker can't tell whether two events can "
+                        f"happen on the same step; in {shown}, events lead to different next states. "
+                        "Give each event a guard (section 4.5) so clashes are checked."))
+
     # N15 open values, listed as questions
     for r in rs.requirements:
         for name, value in r.fields.items():
@@ -603,6 +613,17 @@ def check(rs):
 
     findings.sort(key=lambda f: (f.line, f.rule))
     return findings
+
+
+def _diverging_states(rs):
+    """States with two rows that lead to different next states, n/a and open values left out."""
+    found = []
+    for state in rs.states:
+        targets = {state if r.next == "Same" else r.next for r in rs.table
+                   if r.state == state and r.next != "n/a" and not BRACKET.fullmatch(r.next)}
+        if len(targets) > 1:
+            found.append(state)
+    return found
 
 
 def _check_table(rs, add):

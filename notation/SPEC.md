@@ -165,7 +165,7 @@ Priorities:
 
 A priority line holds for its state only. It orders the events it names, the first one winning; events it doesn't name aren't ordered. Rows whose next state is `n/a` or an open value are left out of the check, since they're already questions. A row that says `n/a` still needs its event to be impossible in that state: when the event's guard can be true, the step has no next state, and the checker warns under N18 (proposed for 0.3). A state has at most one priority line, and each event appears in it once (N19, proposed for 0.3).
 
-Guards are optional. A set without them is read as in 0.1. When a set has guards, every event should have one, so the checker can check every pair.
+Guards are optional. A set without them is read as in 0.1, but the checker can't tell which of its events can happen on the same step, so it can't show that the table gives one next state on every step. When such a set has a state whose rows lead to different next states, the checker says so once, under N20 (proposed for 0.3). When a set has guards, every event should have one, so the checker can check every pair.
 
 ## 5. Writing the Text
 
@@ -239,6 +239,7 @@ A checker for version 0.2 applies these rules and no others. The rules are fixed
 | N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a pair of guards with more inputs than the checker tries (warning) |
 | N18 | Warning (proposed for 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state |
 | N19 | Warning (proposed for 0.3) | A second priority line for one state, which the checker ignores, or a priority line that names an event more than once |
+| N20 | Warning (proposed for 0.3) | A state table with no guards in which some state has rows leading to different next states, named in the message: the checker can't tell whether those events happen on the same step, so it can't check them for clashes. Rows whose next state is `n/a` or an open value are left out |
 
 A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the two guards use, so it needs no solver and always gives the same answer. The reference checker stops at 16 inputs per pair, that is 65,536 assignments, and warns that it didn’t check a pair with more.
 
@@ -257,14 +258,14 @@ The last line counts errors, warnings and open values. A checker should exit wit
 
 ### 8.2 What the reference checker finds in the flawed example
 
-The repository’s `robot_flawed.tenet` plants at least one mistake for each rule from N01 to N16. The checker reports 18 errors, 7 warnings and 4 open values on it, including:
+The repository’s `robot_flawed.tenet` plants at least one mistake for each rule from N01 to N16. The checker reports 18 errors, 8 warnings and 4 open values on it, including:
 
 - R5: two “shall”, the word “quickly” and the pronoun “it”
 - R40: IF with no THEN, and “Safety PLC” capitalized but not in the glossary
 - R41: “rest for 30” with no unit, a missing Verify field, and the ID used twice
 - The state table: a next state that isn’t a state, an empty cell, and states with no way out
 
-The clean example, `robot.tenet`, gets no errors, no warnings and 14 open values.
+The clean example, `robot.tenet`, gets no errors and 14 open values. Its table has no guards, so it also gets one N20 warning (proposed for 0.3), which says that the checker can't look for clashes between its events.
 
 ### 8.3 What the reference checker finds in the guard examples
 
