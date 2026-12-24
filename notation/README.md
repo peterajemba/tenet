@@ -5,7 +5,7 @@ file, usually ending in `.tenet`. `reqcheck.py` reads it and reports what a
 program can check with fixed rules. It uses no AI model, so the same file
 always gets the same findings.
 
-The full rules are in `SPEC.md`, "Tenet, version 0.2",
+The full rules are in `SPEC.md`, "Tenet, version 0.3",
 licensed under CC BY 4.0. This folder holds the reference checker for that
 version.
 

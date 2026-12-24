@@ -1,7 +1,9 @@
-# Tenet, version 0.2
+# Tenet, version 0.3
 
 *What must hold, written so it can be checked.*
 
+> **New in 0.3:** three checker warnings, N18 to N20 (sections 4.5 and 8), and the rule that a step on which no event happens leaves the state as it is (section 4.5). Nothing a 0.2 file can say changes meaning, and every 0.1 and 0.2 file stays valid: the new rules are warnings, so a file that passed the 0.2 check still passes.
+>
 > **New in 0.2:** guards, priorities and rule N17 (sections 4.5 and 8). Everything a 0.1 file can say means the same in 0.2, and every 0.1 file stays valid.
 
 Copyright (c) 2026 Peter Ajemba.
@@ -14,9 +16,9 @@ This specification is licensed under the [Creative Commons Attribution 4.0 Inter
 
 When you use, quote or adapt this spec, credit it like this:
 
-> Tenet Spec, version 0.2, by Peter Ajemba, licensed under CC BY 4.0.
+> Tenet Spec, version 0.3, by Peter Ajemba, licensed under CC BY 4.0.
 
-Link to the source repository where you can. If you change the rules, say that your version is adapted from version 0.2 and what you changed, so readers don't take your rules for the original. A tool that implements the notation can say which version it reads. `CITATION.cff` at the top of the repository gives the same credit in a form that GitHub and reference managers read.
+Link to the source repository where you can. If you change the rules, say that your version is adapted from version 0.3 and what you changed, so readers don't take your rules for the original. A tool that implements the notation can say which version it reads. `CITATION.cff` at the top of the repository gives the same credit in a form that GitHub and reference managers read.
 
 ## 1. Purpose and scope
 
@@ -25,16 +27,16 @@ Tenet is an open requirements language. Each requirement written in it is a tene
 
 The notation gives each requirement a fixed shape, so that people and agents read it one way and fixed rules can check it.
 
-Version 0.2 covers:
+Version 0.3 covers:
 
 - the file format: a header, a glossary, an optional state table and requirement records
 - the five text patterns and the rules for writing a requirement’s text
 - the fields each requirement needs at each risk level
 - open values, written in brackets
 - optional guards and priorities for the state table's events (new in 0.2)
-- 18 checker rules, N00 to N17, and the checker’s output
+- 21 checker rules, N00 to N20, and the checker’s output
 
-Version 0.2 doesn’t cover merging several sets, finding most conflicts and gaps, or producing code or tests from a set. Those belong to later tools that build on this spec. Section 11 says how.
+Version 0.3 doesn’t cover merging several sets, finding most conflicts and gaps, or producing code or tests from a set. Those belong to later tools that build on this spec. Section 11 says how.
 
 The five text patterns come from EARS, the Easy Approach to Requirements Syntax, published in 2009 by Alistair Mavin, Philip Wilkinson, Adrian Harwood and Mark Novak. This spec uses them as written and adds the fields, the file format and the checker rules.
 
@@ -96,7 +98,7 @@ The header comes before the first requirement.
 
 | Header | Need | What it holds |
 | --- | --- | --- |
-| Tenet | Should | The spec version the file follows, such as 0.2. Checkers also read the older name, `Notation` |
+| Tenet | Should | The spec version the file follows, such as 0.3. Checkers also read the older name, `Notation` |
 | System | Must | The systems the set describes, separated by commas. Each counts as a glossary term |
 | Glossary | Must, when the text uses capitalized terms | One indented line per term: `Term: meaning`. A term can be several words |
 | Units | May | Extra units this set uses, separated by commas, such as `crate, crates` |
@@ -163,9 +165,9 @@ Priorities:
   Moving: Gate opens > Battery low
 ```
 
-A priority line holds for its state only. It orders the events it names, the first one winning; events it doesn't name aren't ordered. Rows whose next state is `n/a` or an open value are left out of the check, since they're already questions. A row that says `n/a` still needs its event to be impossible in that state: when the event's guard can be true, the step has no next state, and the checker warns under N18 (proposed for 0.3). A state has at most one priority line, and each event appears in it once (N19, proposed for 0.3).
+A priority line holds for its state only. It orders the events it names, the first one winning; events it doesn't name aren't ordered. Rows whose next state is `n/a` or an open value are left out of the check, since they're already questions. A row that says `n/a` still needs its event to be impossible in that state: when the event's guard can be true, the step has no next state, and the checker warns under N18 (new in 0.3). A state has at most one priority line, and each event appears in it once (N19, new in 0.3).
 
-Guards are optional. A set without them is read as in 0.1, but the checker can't tell which of its events can happen on the same step, so it can't show that the table gives one next state on every step. When such a set has a state whose rows lead to different next states, the checker says so once, under N20 (proposed for 0.3). When a set has guards, every event should have one, so the checker can check every pair.
+Guards are optional. A set without them is read as in 0.1, but the checker can't tell which of its events can happen on the same step, so it can't show that the table gives one next state on every step. When such a set has a state whose rows lead to different next states, the checker says so once, under N20 (new in 0.3). When a set has guards, every event should have one, so the checker can check every pair.
 
 ## 5. Writing the Text
 
@@ -190,7 +192,7 @@ Guards are optional. A set without them is read as in 0.1, but the checker can't
 6. Every capitalized word or phrase, other than a keyword or the article at the start, must be a glossary term. A term’s plain endings count as the term: Stop, Stops, Stopped, Stopping.
 7. Every number must have a unit. A percent sign counts as a unit. Common units are built in, and the Units header adds more.
 8. The text should name things again instead of using the pronouns it, its, they, them, their, this, these or those.
-9. The text should avoid words that can’t be tested, such as fast, quickly, easy, intuitive, smoothly, appropriate, as needed, where possible, real time and and/or. The checker’s watch list is the full list for version 0.2, unchanged from 0.1.
+9. The text should avoid words that can’t be tested, such as fast, quickly, easy, intuitive, smoothly, appropriate, as needed, where possible, real time and and/or. The checker’s watch list is the full list for version 0.3, unchanged from 0.1.
 10. A value nobody has settled yet goes in square brackets: `within [2] seconds`, `Source: [site safety officer]`.
 
 “That” is left off the pronoun list on purpose. Fixed rules can’t tell “that” as a pronoun from “that” starting a clause, so a reviewer checks it.
@@ -215,7 +217,7 @@ A bracketed number keeps its unit check: `within [2] seconds` passes, `within [2
 
 ## 8. Checker rules
 
-A checker for version 0.2 applies these rules and no others. The rules are fixed: no AI model takes part, so the same file always gets the same findings. Rules marked as proposed for 0.3 are not part of 0.2; they are listed here so that sets can be checked against them before 0.3 is released.
+A checker for version 0.3 applies these rules and no others. The rules are fixed: no AI model takes part, so the same file always gets the same findings. A checker for version 0.2 applies N00 to N17 only.
 
 | Rule | Severity | What it flags |
 | --- | --- | --- |
@@ -237,9 +239,9 @@ A checker for version 0.2 applies these rules and no others. The rules are fixed
 | N15 | Info | Every open value, as a question for the owner |
 | N16 | Warning | A Terms field naming something that isn’t a glossary term |
 | N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a pair of guards with more inputs than the checker tries (warning) |
-| N18 | Warning (proposed for 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state |
-| N19 | Warning (proposed for 0.3) | A second priority line for one state, which the checker ignores, or a priority line that names an event more than once |
-| N20 | Warning (proposed for 0.3) | A state table with no guards in which some state has rows leading to different next states, named in the message: the checker can't tell whether those events happen on the same step, so it can't check them for clashes. Rows whose next state is `n/a` or an open value are left out |
+| N18 | Warning (new in 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state |
+| N19 | Warning (new in 0.3) | A second priority line for one state, which the checker ignores, or a priority line that names an event more than once |
+| N20 | Warning (new in 0.3) | A state table with no guards in which some state has rows leading to different next states, named in the message: the checker can't tell whether those events happen on the same step, so it can't check them for clashes. Rows whose next state is `n/a` or an open value are left out |
 
 A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the two guards use, so it needs no solver and always gives the same answer. The reference checker stops at 16 inputs per pair, that is 65,536 assignments, and warns that it didn’t check a pair with more.
 
@@ -265,7 +267,7 @@ The repository’s `robot_flawed.tenet` plants at least one mistake for each rul
 - R41: “rest for 30” with no unit, a missing Verify field, and the ID used twice
 - The state table: a next state that isn’t a state, an empty cell, and states with no way out
 
-The clean example, `robot.tenet`, gets no errors and 14 open values. Its table has no guards, so it also gets one N20 warning (proposed for 0.3), which says that the checker can't look for clashes between its events.
+The clean example, `robot.tenet`, gets no errors and 14 open values. Its table has no guards, so it also gets one N20 warning (new in 0.3), which says that the checker can't look for clashes between its events.
 
 ### 8.3 What the reference checker finds in the guard examples
 
