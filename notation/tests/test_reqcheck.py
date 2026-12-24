@@ -362,5 +362,52 @@ class GuardRules(unittest.TestCase):
         self.assertIn("0 errors, 0 warnings, 0 open values", settled.stdout)
 
 
+# ---------------------------------------------------------------- 0.3 draft (N18, N19)
+
+def rule(found, name):
+    return [f for f in found if f.rule == name]
+
+
+class NaAndPriorityRules(unittest.TestCase):
+
+    def test_na_row_whose_event_can_happen_warns(self):
+        text = GUARDED.replace("Docking | Battery low | Same |", "Docking | Battery low | n/a |")
+        found = rule(guarded(text), "N18")
+        self.assertEqual([f.where for f in found], ["Docking | Battery low"])
+        self.assertEqual(found[0].severity, "warning")
+        self.assertIn("battery_low true", found[0].message)
+
+    def test_na_row_whose_guard_never_holds_is_fine(self):
+        text = GUARDED.replace("Battery low: battery_low", "Battery low: battery_low and not battery_low")
+        text = text.replace("Docking | Battery low | Same |", "Docking | Battery low | n/a |")
+        self.assertEqual(rule(guarded(text), "N18"), [])
+
+    def test_na_rows_without_guards_are_read_as_in_0_1(self):
+        text = GUARDED.split("Inputs:")[0] + "State table:" + GUARDED.split("State table:")[1]
+        text = text.replace("Docking | Battery low | Same |", "Docking | Battery low | n/a |")
+        self.assertEqual(rule(guarded(text), "N18"), [])
+
+    def test_second_priority_line_for_a_state_warns(self):
+        text = GUARDED.replace("\nState table:", "\nPriorities:\n  Moving: Gate opens > Battery low\n"
+                               "  Moving: Battery low > Gate opens\n\nState table:")
+        found = guarded(text)
+        n19 = rule(found, "N19")
+        self.assertEqual(len(n19), 1)
+        self.assertIn("second priority line for Moving", n19[0].message)
+        # The first line still counts, so Moving's clash stays settled.
+        self.assertNotIn("Moving | Gate opens + Battery low", [f.where for f in n17(found)])
+
+    def test_event_named_twice_in_a_priority_line_warns(self):
+        text = GUARDED.replace("\nState table:", "\nPriorities:\n  Moving: Gate opens > Battery low > Gate opens\n\nState table:")
+        n19 = rule(guarded(text), "N19")
+        self.assertEqual(len(n19), 1)
+        self.assertIn("Gate opens more than once", n19[0].message)
+
+    def test_settled_example_stays_clean(self):
+        path = os.path.join(os.path.dirname(__file__), "..", "examples", "robot_guards_settled.tenet")
+        with open(path) as f:
+            self.assertEqual(reqcheck.check_text(f.read()), [])
+
+
 if __name__ == "__main__":
     unittest.main()

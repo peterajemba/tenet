@@ -156,14 +156,14 @@ Guards:
   Resume pressed: resume and not gate_open and not battery_low
 ```
 
-On a step, every event whose guard is true happens. In one state, two rows whose events can happen together must lead to the same next state, where `Same` means the row's own state. When they lead to different states, the owner says which wins in Priorities, or narrows a guard:
+On a step, every event whose guard is true happens. If none happens, the state stays as it is. In one state, two rows whose events can happen together must lead to the same next state, where `Same` means the row's own state. When they lead to different states, the owner says which wins in Priorities, or narrows a guard:
 
 ```text
 Priorities:
   Moving: Gate opens > Battery low
 ```
 
-A priority line holds for its state only. It orders the events it names, the first one winning; events it doesn't name aren't ordered. Rows whose next state is `n/a` or an open value are left out of the check, since they're already questions.
+A priority line holds for its state only. It orders the events it names, the first one winning; events it doesn't name aren't ordered. Rows whose next state is `n/a` or an open value are left out of the check, since they're already questions. A row that says `n/a` still needs its event to be impossible in that state: when the event's guard can be true, the step has no next state, and the checker warns under N18 (proposed for 0.3). A state has at most one priority line, and each event appears in it once (N19, proposed for 0.3).
 
 Guards are optional. A set without them is read as in 0.1. When a set has guards, every event should have one, so the checker can check every pair.
 
@@ -215,7 +215,7 @@ A bracketed number keeps its unit check: `within [2] seconds` passes, `within [2
 
 ## 8. Checker rules
 
-A checker for version 0.2 applies these rules and no others. The rules are fixed: no AI model takes part, so the same file always gets the same findings.
+A checker for version 0.2 applies these rules and no others. The rules are fixed: no AI model takes part, so the same file always gets the same findings. Rules marked as proposed for 0.3 are not part of 0.2; they are listed here so that sets can be checked against them before 0.3 is released.
 
 | Rule | Severity | What it flags |
 | --- | --- | --- |
@@ -237,6 +237,8 @@ A checker for version 0.2 applies these rules and no others. The rules are fixed
 | N15 | Info | Every open value, as a question for the owner |
 | N16 | Warning | A Terms field naming something that isn’t a glossary term |
 | N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a pair of guards with more inputs than the checker tries (warning) |
+| N18 | Warning (proposed for 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state |
+| N19 | Warning (proposed for 0.3) | A second priority line for one state, which the checker ignores, or a priority line that names an event more than once |
 
 A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the two guards use, so it needs no solver and always gives the same answer. The reference checker stops at 16 inputs per pair, that is 65,536 assignments, and warns that it didn’t check a pair with more.
 

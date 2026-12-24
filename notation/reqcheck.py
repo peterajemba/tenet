@@ -111,6 +111,7 @@ class RequirementSet:
     inputs: list = field(default_factory=list)        # 0.2: boolean inputs the guards read
     guards: dict = field(default_factory=dict)        # 0.2: event -> (expression text, line)
     priorities: dict = field(default_factory=dict)    # 0.2: state -> ([events, first wins], line)
+    priority_repeats: list = field(default_factory=list)  # 0.3: (state, line, first line) for a second line
 
 
 # ---------------------------------------------------------------- parsing
@@ -160,6 +161,8 @@ def parse(text):
                 name, value = [p.strip() for p in body.split(":", 1)]
                 if section == "Guards":
                     rs.guards[name] = (value, number)
+                elif name in rs.priorities:
+                    rs.priority_repeats.append((name, number, rs.priorities[name][1]))
                 else:
                     rs.priorities[name] = ([e.strip() for e in value.split(">") if e.strip()], number)
             elif section == "State table":
@@ -379,12 +382,34 @@ def _check_guards(rs, add):
             if event not in rs.events:
                 add(Finding("N00", "error", line, state,
                             f"Priorities names '{event}', which isn't in Events."))
+        repeated = sorted({e for e in order if order.count(e) > 1})
+        if repeated:
+            add(Finding("N19", "warning", line, state,
+                        f"the priority line names {', '.join(repeated)} more than once; "
+                        "name each event once, in the order it wins."))
+    for state, line, first in rs.priority_repeats:
+        add(Finding("N19", "warning", line, state,
+                    f"a second priority line for {state}; the first, on line {first}, is the one "
+                    "that counts. Put the order on one line."))
     if not rs.guards:
         return
     for event in rs.events:
         if event not in rs.guards:
             add(Finding("N17", "warning", gline, event,
                         f"the event '{event}' has no guard, so overlaps with it can't be checked."))
+
+    for row in rs.table:
+        if row.next != "n/a" or row.event not in trees:
+            continue
+        w = _witness(trees[row.event], trees[row.event])
+        if w == "too many":
+            continue
+        if w is not None:
+            shown = ", ".join(f"{k} {'true' if v else 'false'}" for k, v in w.items()) or "always"
+            add(Finding("N18", "warning", row.line, f"{row.state} | {row.event}",
+                        f"the row says n/a, but '{row.event}' can happen in {row.state}, for example "
+                        f"when {shown}, and then no next state is given. Say what happens, "
+                        "or narrow the guard so the event can't happen here."))
 
     def target(row):
         return row.state if row.next == "Same" else row.next
