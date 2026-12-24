@@ -5,7 +5,7 @@ Usage, from the repository root:
     python notation/reqcheck.py FILE.tenet [--json]
 
 The notation and every rule below are described in the open spec,
-"Tenet: open spec, version 0.2". The rules are fixed: the
+"Tenet: open spec, version 0.3". The rules are fixed: the
 checker uses no AI model, so the same file always gets the same findings.
 
 Exit code: 1 if there is at least one error, otherwise 0.
@@ -22,8 +22,8 @@ import re
 import sys
 from dataclasses import dataclass, field
 
-NOTATION_VERSION = "0.2"
-READS_VERSIONS = ("0.1", "0.2")
+NOTATION_VERSION = "0.3"
+READS_VERSIONS = ("0.1", "0.2", "0.3")
 MAX_GUARD_INPUTS = 16   # inputs one pair of guards may use; 2**16 assignments at most
 
 PATTERNS = ("Always", "Event", "State", "Unwanted", "Optional", "Complex")

@@ -3,12 +3,13 @@
 Spec versions and tool versions are listed together. A spec version changes
 when its rules change; the tools say which spec versions they read.
 
-## Unreleased
+## Spec 0.3, checker and reconciler 0.3 (December 2026)
 
-- Checker (proposed for spec 0.3): rule N18 warns when a row says `n/a` but its event's guard can be true, so the step would have no next state, with an input assignment where it holds; rule N19 warns about a second priority line for one state, which was silently replacing the first, and about an event named twice in one line. Both start as warnings under the policy in section 10 of the spec.
+- Checker: rule N18 warns when a row says `n/a` but its event's guard can be true, so the step would have no next state, with an input assignment where it holds; rule N19 warns about a second priority line for one state, which was silently replacing the first, and about an event named twice in one line. Both start as warnings under the policy in section 10 of the spec.
 - Checker: a second priority line for a state no longer replaces the first; the first line counts, and N19 warns.
-- Checker (proposed for spec 0.3): rule N20 warns, once per set, when a state table has no guards and some state has rows that lead to different next states, since the checker can't then tell whether those events happen on the same step. The example sets `robot.tenet` and `gate_robot.tenet` have no guards and now get this warning; they still pass.
+- Checker: rule N20 warns, once per set, when a state table has no guards and some state has rows that lead to different next states, since the checker can't then tell whether those events happen on the same step. The example sets `robot.tenet` and `gate_robot.tenet` have no guards and now get this warning; they still pass.
 - Spec: section 4.5 now says that a step on which no event happens leaves the state as it is.
+- Checker: reads spec 0.1, 0.2 and 0.3; the reconciler writes merged files as `Tenet: 0.3`. Every 0.1 and 0.2 file that passed still passes, since the new rules are warnings. The compiler is unchanged at 0.2 and reads 0.3 sets.
 - Reconciler: an answer to a pair question (`overlap`, `duplicate`, `guard-overlap`) now counts under either order of the pair, so an answers file works whichever set is listed first. A numbered answer keeps the meaning of the options its writer saw.
 
 ## Spec 0.2 and tools 0.2 (December 2026)

@@ -6,9 +6,9 @@
 
 Tenet Spec is an open requirements language and a deterministic toolchain for writing clear, verifiable specifications that people and coding agents read the same way. **No AI model takes part in checking, reconciling, or compiling**, so the same input always gives the exact same result.
 
-Each tenet pairs one exact behavior with the check that shows it holds. The tools check a set of tenets against 18 fixed rules, reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
+Each tenet pairs one exact behavior with the check that shows it holds. The tools check a set of tenets against 21 fixed rules, reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
 
-> **Status:** early public release, version 0.2. The syntax and rules are open for feedback.
+> **Status:** early public release, version 0.3. The syntax and rules are open for feedback.
 
 ## What a Tenet workflow catches
 
@@ -56,13 +56,13 @@ Scenario: R12 WHEN the Gate is opened, every Robot in the Zone shall Stop.
 
 Tenet sits between a product document and the code. It is stricter than prose, so people and agents can't read a requirement two ways, and lighter than formal methods, so it needs no special training. It builds on the EARS patterns for requirement text, and it writes Gherkin feature files rather than replacing them.
 
-It has limits worth knowing. The reconciler finds clashes between requirements that use the same words for the same trigger, not ones worded differently. Since version 0.2, a set can give its state table's events guards over true-or-false inputs, and the checker then fails any two events that can happen on the same step and lead to different states (rule N17), until the owner says which wins. A clean check means a set is well formed, not that it is right: whether a requirement is needed, and whether it says what the owner meant, still takes a person.
+It has limits worth knowing. The reconciler finds clashes between requirements that use the same words for the same trigger, not ones worded differently. Since version 0.2, a set can give its state table's events guards over true-or-false inputs, and the checker then fails any two events that can happen on the same step and lead to different states (rule N17), until the owner says which wins. Since version 0.3, it also warns when a table has no guards at all, since it can't then look for such clashes (rule N20). A clean check means a set is well formed, not that it is right: whether a requirement is needed, and whether it says what the owner meant, still takes a person.
 
 ## What's here
 
 | Folder | Tool | What it does |
 | :--- | :--- | :--- |
-| `notation/` | `SPEC.md`, `reqcheck.py` | Tenet's specification, and a checker that applies it: checks a set of tenets against 18 fixed rules and lists every open value as a question |
+| `notation/` | `SPEC.md`, `reqcheck.py` | Tenet's specification, and a checker that applies it: checks a set of tenets against 21 fixed rules and lists every open value as a question |
 | `reconciler/` | `reconcile.py` | Merges several sets into one, turns gaps and clashes into questions, folds in answers, and renders the set as text, notation, or a state diagram, with scores |
 | `compiler/` | `reqcompile.py` | Turns a checked set into acceptance tests, with steps for a person or an agent to write, a Given/When/Then feature file, and a trace table |
 | `tools/` | `trace_check.py` | Traces requirement IDs to tests in both directions. With `--strict` it fails a build when a requirement has no test or a test fails |
@@ -74,7 +74,7 @@ Every example system is invented for teaching: no real company, product, person,
 Python 3.10 or later. Everything uses the standard library, so there's nothing to install. Run from the repository root. The commands write to a `tmp_build` folder, which git ignores, so your working tree stays clean. On Windows, put each command on one line.
 
 ```bash
-# 1. Check a set against the 18 fixed rules
+# 1. Check a set against the 21 fixed rules
 python notation/reqcheck.py notation/examples/robot.tenet
 
 # 2. Reconcile two teams' sets, folding in the owner's answers
@@ -129,6 +129,6 @@ The most useful contributions are example sets for new domains (sign-in and retr
 
 ## How to credit
 
-> Tenet Spec, version 0.2, by Peter Ajemba, licensed under CC BY 4.0.
+> Tenet Spec, version 0.3, by Peter Ajemba, licensed under CC BY 4.0.
 
 `CITATION.cff` gives the same credit in a form GitHub and reference managers read. Version 0.2 is archived on Zenodo with the DOI [10.5281/zenodo.25608299](https://doi.org/10.5281/zenodo.25608299), and version 0.1 with the DOI [10.5281/zenodo.25434621](https://doi.org/10.5281/zenodo.25434621).
