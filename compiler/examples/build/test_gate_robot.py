@@ -3,7 +3,7 @@
 Don't edit this file by hand: change the requirements and compile again.
 Write the steps in steps_gate_robot.py.
 """
-# Compiled by reqcompile 0.2 from gate_robot.tenet (notation 0.1, source sha256 453e5a6977bb9847).
+# Compiled by reqcompile 0.4 from gate_robot.tenet (notation 0.1, source sha256 453e5a6977bb9847).
 import os
 import sys
 import unittest
