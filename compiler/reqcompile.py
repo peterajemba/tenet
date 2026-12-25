@@ -41,7 +41,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "notation"))
 
 import reqcheck  # noqa: E402
 
-COMPILER_VERSION = "0.2"
+COMPILER_VERSION = "0.4"
 CLAUSE = re.compile(r"^(WHEN|WHILE|IF|WHERE)\s+(.*?),\s+(THEN\s+)?")
 KIND = {"WHEN": "when", "IF": "when", "WHILE": "given", "WHERE": "given"}
 NUMBER_WITH_UNIT = re.compile(r"(?<![\w.\-])(\d+(?:\.\d+)?)(?=\s*%|\s+[^\s\d])")
