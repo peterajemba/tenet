@@ -5,7 +5,7 @@ Usage, from the repository root:
     python notation/reqcheck.py FILE.tenet [--json | --ambiguity]
 
 The notation and every rule below are described in the open spec,
-"Tenet: open spec, version 0.3". The rules are fixed: the
+"Tenet: open spec, version 0.4". The rules are fixed: the
 checker uses no AI model, so the same file always gets the same findings.
 
 Exit code: 1 if there is at least one error, otherwise 0.
@@ -22,8 +22,8 @@ import re
 import sys
 from dataclasses import dataclass, field
 
-NOTATION_VERSION = "0.3"
-READS_VERSIONS = ("0.1", "0.2", "0.3")
+NOTATION_VERSION = "0.4"
+READS_VERSIONS = ("0.1", "0.2", "0.3", "0.4")
 MAX_GUARD_INPUTS = 16   # inputs one pair of guards may use; 2**16 assignments at most
 
 PATTERNS = ("Always", "Event", "State", "Unwanted", "Optional", "Complex")
@@ -112,7 +112,7 @@ class RequirementSet:
     guards: dict = field(default_factory=dict)        # 0.2: event -> (expression text, line)
     priorities: dict = field(default_factory=dict)    # 0.2: state -> ([events, first wins], line)
     priority_repeats: list = field(default_factory=list)  # 0.3: (state, line, first line) for a second line
-    input_rules: list = field(default_factory=list)   # 0.4 draft: (rule line text, line), each true on every step
+    input_rules: list = field(default_factory=list)   # 0.4: (rule line text, line), each true on every step
 
 
 # ---------------------------------------------------------------- parsing
@@ -543,7 +543,7 @@ def _clash_finding(state, a, b, values):
 
 
 def _check_state_steps(rs, state, trees, add, rules=()):
-    """N17 for one state. Version 0.4 (proposed) checks each step exactly: it tries every
+    """N17 for one state. Version 0.4 checks each step exactly: it tries every
     assignment of the inputs the state's guards use, and reports two rows only when both
     events hold, no holding event beats either, and they lead to different next states.
     A clash that a higher event always settles is not reported. Above MAX_GUARD_INPUTS
@@ -842,7 +842,7 @@ def check(rs):
     if rs.table or rs.states or rs.events:
         _check_table(rs, add)
 
-    # N00 and N17 guards and priorities (0.2); N21 input rules (0.4 draft)
+    # N00 and N17 guards and priorities (0.2); N21 and N22 input rules (0.4)
     if rs.inputs or rs.guards or rs.priorities or rs.input_rules:
         _check_guards(rs, add)
 

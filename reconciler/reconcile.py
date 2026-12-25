@@ -167,7 +167,7 @@ def _rule_line(condition, fields):
     return " | ".join(parts)
 
 
-# ---------------------------------------------------------------- builder questions (0.4 draft)
+# ---------------------------------------------------------------- builder questions (0.4)
 
 @dataclass
 class BuilderNote:
@@ -286,7 +286,7 @@ def merge(sets, answers, used):
             for item in items:
                 if item not in target:
                     target.append(item)
-        for text, line in rs.input_rules:   # 0.4 draft: every set's input rules hold
+        for text, line in rs.input_rules:   # 0.4: every set's input rules hold
             # The same condition from two sets is kept once, with every source named.
             cond, fields, _ = reqcheck.split_rule(text)
             for i, (t, ln) in enumerate(model.input_rules):
