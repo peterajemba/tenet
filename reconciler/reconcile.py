@@ -160,6 +160,13 @@ def _choice(answer, options):
     return None
 
 
+def _rule_line(condition, fields):
+    """An input rule line from its condition and fields, source first."""
+    parts = [condition] + [f"{k}: {fields[k]}" for k in ("source", "why") if fields.get(k)]
+    parts += [f"{k}: {v}" for k, v in fields.items() if k not in ("source", "why") and v]
+    return " | ".join(parts)
+
+
 # ---------------------------------------------------------------- builder questions (0.4 draft)
 
 @dataclass
@@ -280,7 +287,18 @@ def merge(sets, answers, used):
                 if item not in target:
                     target.append(item)
         for text, line in rs.input_rules:   # 0.4 draft: every set's input rules hold
-            if all(_norm(text) != _norm(t) for t, _ in model.input_rules):
+            # The same condition from two sets is kept once, with every source named.
+            cond, fields, _ = reqcheck.split_rule(text)
+            for i, (t, ln) in enumerate(model.input_rules):
+                c2, f2, _ = reqcheck.split_rule(t)
+                if _norm(c2) == _norm(cond):
+                    if fields.get("source") and _norm(fields["source"]) not in _norm(f2.get("source", "")):
+                        f2["source"] = ", ".join(x for x in (f2.get("source"), fields["source"]) if x)
+                        if fields.get("why") and not f2.get("why"):
+                            f2["why"] = fields["why"]
+                        model.input_rules[i] = (_rule_line(c2, f2), ln)
+                    break
+            else:
                 model.input_rules.append((text, line))
 
     # glossary: the same term with two meanings

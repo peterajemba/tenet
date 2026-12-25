@@ -625,3 +625,43 @@ class InputRules(unittest.TestCase):
         text = text.replace("\nGuards:", "\nInput rules:\n  not gate_open or maintenance\n\nGuards:")
         found = n17(guarded(text))
         self.assertIn("maintenance true", found[0].message)
+
+
+# ---------------------------------------------------------------- 0.4 draft (sources for input rules, N22)
+
+class InputRuleSources(unittest.TestCase):
+
+    def test_rule_without_a_source_warns(self):
+        found = rule(guarded(RULED), "N22")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].severity, "warning")
+        self.assertIn("not (gate_open and battery_low)", found[0].message)
+
+    def test_rule_with_a_source_is_quiet_and_still_applies(self):
+        text = RULED.replace("  not (gate_open and battery_low)\n",
+                             "  not (gate_open and battery_low) | source: site safety officer"
+                             " | why: the Gate locks while a Robot charges\n")
+        found = guarded(text)
+        self.assertEqual(rule(found, "N22"), [])
+        self.assertEqual(n17(found), [])
+        self.assertEqual([f for f in found if f.rule == "N00"], [])
+
+    def test_split_rule_reads_the_fields(self):
+        cond, fields, bad = reqcheck.split_rule("not a | Source: ops lead | why: shared relay | oops")
+        self.assertEqual(cond, "not a")
+        self.assertEqual(fields, {"source": "ops lead", "why": "shared relay"})
+        self.assertEqual(bad, ["oops"])
+
+    def test_part_that_is_not_a_field_is_n00(self):
+        text = RULED.replace("  not (gate_open and battery_low)\n",
+                             "  not (gate_open and battery_low) | site safety officer\n")
+        messages = [f.message for f in guarded(text) if f.rule == "N00"]
+        self.assertTrue(any("'source: ...'" in m for m in messages))
+
+    def test_open_source_is_an_open_value(self):
+        text = RULED.replace("  not (gate_open and battery_low)\n",
+                             "  not (gate_open and battery_low) | source: [site safety officer]\n")
+        found = guarded(text)
+        self.assertEqual(rule(found, "N22"), [])
+        self.assertIn("open value in an input rule: [site safety officer]",
+                      [f.message for f in rule(found, "N15")])
