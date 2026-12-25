@@ -112,7 +112,7 @@ class RequirementSet:
     guards: dict = field(default_factory=dict)        # 0.2: event -> (expression text, line)
     priorities: dict = field(default_factory=dict)    # 0.2: state -> ([events, first wins], line)
     priority_repeats: list = field(default_factory=list)  # 0.3: (state, line, first line) for a second line
-    input_rules: list = field(default_factory=list)   # 0.4 draft: (condition text, line), each true on every step
+    input_rules: list = field(default_factory=list)   # 0.4 draft: (rule line text, line), each true on every step
 
 
 # ---------------------------------------------------------------- parsing
@@ -376,12 +376,27 @@ def _assignments(names, rules=()):
     return out
 
 
+def split_rule(text):
+    """An input rule line, 'condition | source: ... | why: ...', as (condition, fields,
+    bad parts). Field names are read in lower case; parts that aren't 'name: value'
+    are returned as bad."""
+    condition, *parts = [p.strip() for p in text.split("|")]
+    fields, bad = {}, []
+    for part in parts:
+        if ":" not in part:
+            bad.append(part)
+            continue
+        name, value = part.split(":", 1)
+        fields[name.strip().lower()] = value.strip()
+    return condition, fields, bad
+
+
 def rule_trees(rs):
     """The input rules that can be read and use only known inputs."""
     trees = []
     for text, _ in rs.input_rules:
         try:
-            tree = parse_guard(text)
+            tree = parse_guard(split_rule(text)[0])
         except ValueError:
             continue
         if not guard_names(tree) - set(rs.inputs):
@@ -475,8 +490,19 @@ def _check_input_rules(rs, add):
         return []
     trees = []
     for text, line in rs.input_rules:
+        condition, fields, bad = split_rule(text)
+        for part in bad:
+            add(Finding("N00", "error", line, "Input rules",
+                        f"after the condition, write 'source: ...' or 'why: ...', not '{part[:40]}'."))
+        if not fields.get("source"):
+            add(Finding("N22", "warning", line, "Input rules",
+                        f"the input rule '{condition}' has no source. A rule is a claim about the "
+                        "world, and a wrong one hides real clashes: say who or what it comes from, "
+                        "as in '| source: site safety officer'."))
+        for m in BRACKET.finditer(fields.get("source", "") + " " + fields.get("why", "")):
+            add(Finding("N15", "info", line, "Input rules", f"open value in an input rule: [{m.group(1)}]"))
         try:
-            tree = parse_guard(text)
+            tree = parse_guard(condition)
         except ValueError as e:
             add(Finding("N00", "error", line, "Input rules", f"the input rule can't be read: {e}."))
             continue
