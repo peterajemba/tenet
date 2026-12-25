@@ -1,7 +1,9 @@
-# Tenet, version 0.3
+# Tenet, version 0.4
 
 *What must hold, written so it can be checked.*
 
+> **New in 0.4:** input rules, each with its source (section 4.6); an exact conflict check, so N17 reports a clash only when some step really has two next states (sections 4.5 and 8); an ambiguity score in bits (section 8.4); and rules N21 and N22. Every 0.1, 0.2 and 0.3 file stays valid and means the same. The exact check only removes N17 errors, and the new rules are warnings, so a file that passed the 0.3 check still passes.
+>
 > **New in 0.3:** three checker warnings, N18 to N20 (sections 4.5 and 8), and the rule that a step on which no event happens leaves the state as it is (section 4.5). Nothing a 0.2 file can say changes meaning, and every 0.1 and 0.2 file stays valid: the new rules are warnings, so a file that passed the 0.2 check still passes.
 >
 > **New in 0.2:** guards, priorities and rule N17 (sections 4.5 and 8). Everything a 0.1 file can say means the same in 0.2, and every 0.1 file stays valid.
@@ -16,9 +18,9 @@ This specification is licensed under the [Creative Commons Attribution 4.0 Inter
 
 When you use, quote or adapt this spec, credit it like this:
 
-> Tenet Spec, version 0.3, by Peter Ajemba, licensed under CC BY 4.0.
+> Tenet Spec, version 0.4, by Peter Ajemba, licensed under CC BY 4.0.
 
-Link to the source repository where you can. If you change the rules, say that your version is adapted from version 0.3 and what you changed, so readers don't take your rules for the original. A tool that implements the notation can say which version it reads. `CITATION.cff` at the top of the repository gives the same credit in a form that GitHub and reference managers read.
+Link to the source repository where you can. If you change the rules, say that your version is adapted from version 0.4 and what you changed, so readers don't take your rules for the original. A tool that implements the notation can say which version it reads. `CITATION.cff` at the top of the repository gives the same credit in a form that GitHub and reference managers read.
 
 ## 1. Purpose and scope
 
@@ -27,16 +29,17 @@ Tenet is an open requirements language. Each requirement written in it is a tene
 
 The notation gives each requirement a fixed shape, so that people and agents read it one way and fixed rules can check it.
 
-Version 0.3 covers:
+Version 0.4 covers:
 
 - the file format: a header, a glossary, an optional state table and requirement records
 - the five text patterns and the rules for writing a requirement’s text
 - the fields each requirement needs at each risk level
 - open values, written in brackets
 - optional guards and priorities for the state table's events (new in 0.2)
-- 21 checker rules, N00 to N20, and the checker’s output
+- optional input rules, with their sources (new in 0.4)
+- 23 checker rules, N00 to N22, the ambiguity score and the checker’s output
 
-Version 0.3 doesn’t cover merging several sets, finding most conflicts and gaps, or producing code or tests from a set. Those belong to later tools that build on this spec. Section 11 says how.
+Version 0.4 doesn’t cover merging several sets, finding most conflicts and gaps, or producing code or tests from a set. Those belong to later tools that build on this spec. Section 11 says how.
 
 The five text patterns come from EARS, the Easy Approach to Requirements Syntax, published in 2009 by Alistair Mavin, Philip Wilkinson, Adrian Harwood and Mark Novak. This spec uses them as written and adds the fields, the file format and the checker rules.
 
@@ -98,7 +101,7 @@ The header comes before the first requirement.
 
 | Header | Need | What it holds |
 | --- | --- | --- |
-| Tenet | Should | The spec version the file follows, such as 0.3. Checkers also read the older name, `Notation` |
+| Tenet | Should | The spec version the file follows, such as 0.4. Checkers also read the older name, `Notation` |
 | System | Must | The systems the set describes, separated by commas. Each counts as a glossary term |
 | Glossary | Must, when the text uses capitalized terms | One indented line per term: `Term: meaning`. A term can be several words |
 | Units | May | Extra units this set uses, separated by commas, such as `crate, crates` |
@@ -106,7 +109,7 @@ The header comes before the first requirement.
 | Events | Must, with a state table | The events, separated by commas |
 | Inputs | Must, with Guards (new in 0.2) | The boolean inputs that guards read, separated by commas. Each name is letters, digits and underscores, such as `gate_open` |
 | Guards | May (new in 0.2) | One indented line per event: `Event: condition` (section 4.5) |
-| Input rules | May (proposed for 0.4) | One indented line per rule: a condition over the inputs that holds on every step, then its source, such as `not (gate_open and battery_low) \| source: site safety officer` (section 4.6) |
+| Input rules | May (new in 0.4) | One indented line per rule: a condition over the inputs that holds on every step, then its source, such as `not (gate_open and battery_low) \| source: site safety officer` (section 4.6) |
 | Priorities | May (new in 0.2) | One indented line per state: `State: Event > Event > ...`, the first named event winning (section 4.5) |
 | State table | Must, when the set has a high-risk requirement that depends on state | One indented row per cell (section 4.4) |
 
@@ -166,11 +169,11 @@ Priorities:
   Moving: Gate opens > Battery low
 ```
 
-A priority line holds for its state only. It orders the events it names, the first one winning; events it doesn't name aren't ordered. An event that another happening event beats doesn't decide the step (proposed for 0.4): two rows clash only when, on some step, both events happen, no happening event beats either of them, and they lead to different next states. So a clash that a higher event always settles, because it happens whenever both do, isn't a clash. Version 0.3 checks one pair at a time and reports such a clash too. Rows whose next state is `n/a` or an open value are left out of the check, since they're already questions. A row that says `n/a` still needs its event to be impossible in that state: when the event's guard can be true, the step has no next state, and the checker warns under N18 (new in 0.3). A state has at most one priority line, and each event appears in it once (N19, new in 0.3).
+A priority line holds for its state only. It orders the events it names, the first one winning; events it doesn't name aren't ordered. An event that another happening event beats doesn't decide the step (new in 0.4): two rows clash only when, on some step, both events happen, no happening event beats either of them, and they lead to different next states. So a clash that a higher event always settles, because it happens whenever both do, isn't a clash. Version 0.3 checked one pair at a time and reported such a clash too. Rows whose next state is `n/a` or an open value are left out of the check, since they're already questions. A row that says `n/a` still needs its event to be impossible in that state: when the event's guard can be true, the step has no next state, and the checker warns under N18 (new in 0.3). A state has at most one priority line, and each event appears in it once (N19, new in 0.3).
 
 Guards are optional. A set without them is read as in 0.1, but the checker can't tell which of its events can happen on the same step, so it can't show that the table gives one next state on every step. When such a set has a state whose rows lead to different next states, the checker says so once, under N20 (new in 0.3). When a set has guards, every event should have one, so the checker can check every pair.
 
-### 4.6 Input rules (proposed for 0.4)
+### 4.6 Input rules (new in 0.4)
 
 Guards say when each event holds, but some combinations of inputs can't happen at all: a door can't be fully open and fully shut at once, and a gate can't be open while its lock is shut. Without a way to say so, the checker reports clashes on steps that never come. An input rule says which inputs can't be true together:
 
@@ -207,7 +210,7 @@ An input rule is a claim about the world the system runs in, so it needs the sam
 6. Every capitalized word or phrase, other than a keyword or the article at the start, must be a glossary term. A term’s plain endings count as the term: Stop, Stops, Stopped, Stopping.
 7. Every number must have a unit. A percent sign counts as a unit. Common units are built in, and the Units header adds more.
 8. The text should name things again instead of using the pronouns it, its, they, them, their, this, these or those.
-9. The text should avoid words that can’t be tested, such as fast, quickly, easy, intuitive, smoothly, appropriate, as needed, where possible, real time and and/or. The checker’s watch list is the full list for version 0.3, unchanged from 0.1.
+9. The text should avoid words that can’t be tested, such as fast, quickly, easy, intuitive, smoothly, appropriate, as needed, where possible, real time and and/or. The checker’s watch list is the full list for version 0.4, unchanged from 0.1.
 10. A value nobody has settled yet goes in square brackets: `within [2] seconds`, `Source: [site safety officer]`.
 
 “That” is left off the pronoun list on purpose. Fixed rules can’t tell “that” as a pronoun from “that” starting a clause, so a reviewer checks it.
@@ -232,7 +235,7 @@ A bracketed number keeps its unit check: `within [2] seconds` passes, `within [2
 
 ## 8. Checker rules
 
-A checker for version 0.3 applies these rules and no others. The rules are fixed: no AI model takes part, so the same file always gets the same findings. A checker for version 0.2 applies N00 to N17 only.
+A checker for version 0.4 applies these rules and no others. The rules are fixed: no AI model takes part, so the same file always gets the same findings. A checker for version 0.3 applies N00 to N20, checking N17 one pair at a time, and one for version 0.2 applies N00 to N17.
 
 | Rule | Severity | What it flags |
 | --- | --- | --- |
@@ -253,14 +256,14 @@ A checker for version 0.3 applies these rules and no others. The rules are fixed
 | N14 | Error | A state with no event that leads out of it |
 | N15 | Info | Every open value, as a question for the owner |
 | N16 | Warning | A Terms field naming something that isn’t a glossary term |
-| N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step, with no happening event beating either (exact check proposed for 0.4), and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a pair of guards with more inputs than the checker tries (warning) |
+| N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step, with no happening event beating either (exact check new in 0.4), and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a pair of guards with more inputs than the checker tries (warning) |
 | N18 | Warning (new in 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state |
 | N19 | Warning (new in 0.3) | A second priority line for one state, which the checker ignores, or a priority line that names an event more than once |
 | N20 | Warning (new in 0.3) | A state table with no guards in which some state has rows leading to different next states, named in the message: the checker can't tell whether those events happen on the same step, so it can't check them for clashes. Rows whose next state is `n/a` or an open value are left out |
-| N21 | Warning (proposed for 0.4) | Input rules that can't all hold at once, so no step is possible. N00 also covers an input rule that can't be read or uses a name not in Inputs, and Input rules with no Inputs |
-| N22 | Warning (proposed for 0.4) | An input rule with no `source:`. N00 also covers a part after the condition that isn't `name: value` |
+| N21 | Warning (new in 0.4) | Input rules that can't all hold at once, so no step is possible. N00 also covers an input rule that can't be read or uses a name not in Inputs, and Input rules with no Inputs |
+| N22 | Warning (new in 0.4) | An input rule with no `source:`. N00 also covers a part after the condition that isn't `name: value` |
 
-A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the state's guards use, so it needs no solver and always gives the same answer (proposed for 0.4; version 0.3 tries the inputs of the two guards only, and ignores third events). The reference checker tries at most 16 inputs per state, that is 65,536 assignments. For a state with more, it checks one pair at a time as 0.3 does, and warns about a pair whose two guards use more than 16.
+A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the state's guards use, so it needs no solver and always gives the same answer (new in 0.4; version 0.3 tried the inputs of the two guards only, and ignored third events). The reference checker tries at most 16 inputs per state, that is 65,536 assignments. For a state with more, it checks one pair at a time as 0.3 does, and warns about a pair whose two guards use more than 16.
 
 With the exact check, N17 is silent exactly when the table gives one next state on every step, as long as every event has a guard, no row says `n/a` and no next state is an open value: N18, N20 and N15 report the cases left out. A clean result then means the table is settled, and a clash means some step has two possible next states. The reference checker's tests check this both ways on random tables.
 
@@ -275,7 +278,7 @@ FILE:LINE: RULE SEVERITY WHERE: MESSAGE
 robot_flawed.tenet:42: N03 error R40: IF with no THEN.
 ```
 
-The last line counts errors, warnings and open values. A checker should exit with code 1 when there is an error and 0 otherwise, so it can run in a build. With `--json`, the reference checker prints the same findings as a list of objects. Section 8.4 describes one more line, the ambiguity score, which comes before the counts (proposed for 0.4).
+The last line counts errors, warnings and open values. A checker should exit with code 1 when there is an error and 0 otherwise, so it can run in a build. With `--json`, the reference checker prints the same findings as a list of objects. Section 8.4 describes one more line, the ambiguity score, which comes before the counts (new in 0.4).
 
 ### 8.2 What the reference checker finds in the flawed example
 
@@ -292,7 +295,7 @@ The clean example, `robot.tenet`, gets no errors and 14 open values. Its table h
 
 `robot_guards.tenet` has a Robot that Stops when the Gate opens and drives to its Dock when its Battery is low. Both can happen on one step, so the checker reports two N17 errors, for the Moving and Docking states, and shows `battery_low true, gate_open true` as the step where both hold. `robot_guards_settled.tenet` adds the owner's answer, `Gate opens > Battery low`, in both states, and passes with no findings. The compiler then writes a test for each priority, in which both events happen on one step and the Robot Stops.
 
-### 8.4 The ambiguity score (proposed for 0.4)
+### 8.4 The ambiguity score (new in 0.4)
 
 When every event has a guard, the reference checker also says how much of the state table's behaviour the set still leaves open, in bits, on a line before the counts:
 
@@ -326,7 +329,7 @@ Later tools can build on that model instead of reading the text again:
 - A **reconciler** could read several sets into one model, compare their terms and states, turn open values and empty cells into questions, and write the answers back into the notation.
 - A **compiler** could take a set that passes the checker and produce acceptance tests from each Verify field, then code that has to pass them.
 
-- A **questions file** could carry a builder's open decisions back to the owner. The reconciler in this repository reads one in the answers file's `KEY = answer` form (proposed for 0.4; see `reconciler/README.md`).
+- A **questions file** could carry a builder's open decisions back to the owner. The reconciler in this repository reads one in the answers file's `KEY = answer` form (new in 0.4; see `reconciler/README.md`).
 
 Neither is part of the spec itself; the reconciler and the compiler in this repository are such tools.
 

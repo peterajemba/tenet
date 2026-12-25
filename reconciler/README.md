@@ -49,7 +49,7 @@ the sets were read. An answer written under either order counts, so the same
 answers file works whichever set you list first. A numbered answer keeps the
 meaning of the option list its writer saw.
 
-## Questions from a builder (proposed for 0.4)
+## Questions from a builder (new in 0.4)
 
 Whoever builds from a set, a person or a coding agent, often has to decide
 something the set leaves open. A questions file writes those decisions down
