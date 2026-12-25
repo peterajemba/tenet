@@ -377,6 +377,14 @@ class InputRulesMerge(unittest.TestCase):
         text = reconcile.render_notation(result.model)
         self.assertIn("Input rules:\n  not (gate_open and battery_low)\n  true\n", text)
 
+    def test_one_condition_from_two_sets_keeps_both_sources(self):
+        a = GUARDED.replace("\nGuards:", "\nInput rules:\n  not (gate_open and battery_low) | source: safety workshop\n\nGuards:")
+        b = GUARDED.replace("\nGuards:", "\nInput rules:\n  not (gate_open and battery_low) | source: product workshop\n\nGuards:")
+        result = reconcile.reconcile([("a", reqcheck.parse(a)), ("b", reqcheck.parse(b))], {})
+        text = reconcile.render_notation(result.model)
+        self.assertIn("  not (gate_open and battery_low) | source: safety workshop, product workshop\n", text)
+        self.assertEqual(text.count("not (gate_open and battery_low)"), 1)
+
 
 # ---------------------------------------------------------------- 0.4 draft (builder questions)
 
@@ -422,3 +430,4 @@ class BuilderQuestions(unittest.TestCase):
         self.assertIn("The owner's answer: R12 wins.", text)
         self.assertIn("Decisions the set doesn't ask about:", text)
         self.assertIn("Builder answers that match the owner's: 2", text)
+
