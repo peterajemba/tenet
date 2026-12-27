@@ -4,6 +4,8 @@
 
 *What must hold, written so it can be checked.*
 
+**New to Tenet? Start with the [15-minute guide](docs/GUIDE.md).**
+
 Tenet Spec is an open requirements language and a deterministic toolchain for writing clear, verifiable specifications that people and coding agents read the same way. **No AI model takes part in checking, reconciling, or compiling**, so the same input always gives the exact same result.
 
 Each tenet pairs one exact behavior with the check that shows it holds. The tools check a set of tenets against 23 fixed rules, reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
@@ -105,7 +107,7 @@ Strict check: FAILED
 
 The compiled tests fail until someone writes their steps. That's the right start for acceptance tests. `compiler/examples/build/` shows a set with its steps written and every test passing.
 
-Each folder has its own README. New to Tenet? Start with [`docs/GUIDE.md`](docs/GUIDE.md).
+Each folder has its own README.
 
 ### For coding agents
 
