@@ -28,7 +28,7 @@ Rule numbers are never reused.
   script, and a new script in the table in `tenet/cli.py`.
 - Add or update tests, and run all the suites before you send a change:
 
-```
+```bash
 python -m unittest discover -s notation/tests
 python -m unittest discover -s reconciler/tests
 python -m unittest discover -s compiler/tests

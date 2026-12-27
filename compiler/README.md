@@ -12,7 +12,7 @@ script: type it wherever this page says `python compiler/reqcompile.py`.
 
 ## Try it
 
-```
+```bash
 python compiler/reqcompile.py compiler/examples/gate_robot.tenet --out my_build
 python -m unittest discover -s my_build
 ```
@@ -24,7 +24,7 @@ system does what the requirements say.
 `compiler/examples/build/` shows the same build after a person wrote the
 steps against `robot_sim.py`, a tiny invented robot. There, all 11 tests pass:
 
-```
+```bash
 python -m unittest discover -s compiler/examples/build
 python tools/trace_check.py compiler/examples/gate_robot.tenet compiler/examples/build --run
 ```
@@ -56,13 +56,13 @@ python tools/trace_check.py compiler/examples/gate_robot.tenet compiler/examples
 
 ## From the reconciler to tests
 
-```
+```bash
 python reconciler/reconcile.py A.tenet B.tenet --answers answers.txt --out merged.tenet
 python compiler/reqcompile.py merged.tenet --out build
 ```
 
 ## Tests
 
-```
+```bash
 python -m unittest discover -s compiler/tests -v
 ```

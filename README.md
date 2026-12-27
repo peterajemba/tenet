@@ -149,7 +149,7 @@ pip install git+https://github.com/peterajemba/tenet
 
 If you don't have Python, [python.org](https://www.python.org/downloads/) has installers, and most Linux distributions include it. There is no ready-made program or container image that runs without Python yet.
 
-To try the examples below, get a copy of the repository and run them from its root. There, `python -m tenet` works in place of `tenet` with no install. The commands write to a folder named `.tenet`. On Windows, put each command on one line.
+To try the examples below, get a copy of the repository and run them from its root. There, `python -m tenet` works in place of `tenet` with no install. The commands write to a folder named `.tenet`. They are written for Linux and macOS, and the automatic checks run on Linux. On Windows, use WSL or a Linux container.
 
 ```bash
 # 1. Check a set against the 23 fixed rules

@@ -14,7 +14,7 @@ script: type it wherever this page says `python notation/reqcheck.py`.
 
 ## Run it
 
-```
+```bash
 python notation/reqcheck.py notation/examples/robot.tenet
 python notation/reqcheck.py notation/examples/robot_flawed.tenet
 python notation/reqcheck.py FILE.tenet --json
@@ -30,7 +30,7 @@ warns when that happens, with or without the option.
 
 To block an unsettled set in a build, give a limit on the ambiguity score:
 
-```
+```bash
 python notation/reqcheck.py FILE.tenet --max-ambiguity 2
 python notation/reqcheck.py FILE.tenet --strict
 ```
@@ -78,7 +78,7 @@ most conflicts between requirements, and most gaps. Those need a person.
 
 ## Tests
 
-```
+```bash
 python -m unittest discover -s notation/tests -v
 ```
 
