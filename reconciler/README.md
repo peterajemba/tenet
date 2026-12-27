@@ -82,6 +82,40 @@ about the Heartbeat timer, that neither set asks about. The reconciler never
 applies a builder's answer. To accept one, the owner copies the line into the
 answers file. `--questions` can be given more than once, one file per builder.
 
+## Two teams, two wordings: `--glossary`
+
+The reconciler compares conditions word for word, so "WHEN the Gate is opened"
+and "WHEN the Zone door opens" don't meet, and a clash between them stays
+hidden. A glossary file says which phrases mean the same:
+
+```text
+# canonical: alias1, alias2
+the Gate is opened: the Zone door opens, the Gate opens
+Stop: halt
+```
+
+```
+python reconciler/reconcile.py A.tenet B.tenet --glossary glossary.txt
+```
+
+With it, the reconciler compares requirements as if every alias were its
+canonical phrase, in the condition and in the response. Case and articles don't
+matter, whole words only, and the longest phrase is taken first, once.
+
+- **Nothing is rewritten.** Questions, merged sets and every other output keep
+  each requirement's own wording. When only the glossary file makes two
+  conditions the same, the question says so.
+- **It is a lookup, not a guess.** Phrases that aren't in the file stay
+  different, however close they sound.
+- **A phrase means one thing.** If an alias is given to two canonical phrases,
+  or is itself a canonical phrase, the reconciler stops with the line number.
+  So does a line it can't read.
+
+An alias is a claim that two teams mean the same thing, so the owner of the
+requirements should agree to each line: a wrong one asks a needless question,
+or, in a response, hides a real one. This file is separate from the `Glossary:`
+header in a set, which says what a term means.
+
 ## Renders
 
 | `--render` | Shows |

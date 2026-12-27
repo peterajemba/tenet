@@ -3,6 +3,10 @@
 Spec versions and tool versions are listed together. A spec version changes
 when its rules change; the tools say which spec versions they read.
 
+## Unreleased
+
+- Reconciler: `--glossary FILE` reads `canonical: alias1, alias2` lines and compares conditions and responses as if each alias were its canonical phrase, so two teams that name one thing two ways get the overlap question they would otherwise miss. It is a fixed lookup, used only to compare: every output keeps the original wording. A phrase given two meanings stops the run and names the line.
+
 ## Spec 0.4 and tools 0.4 (December 2026)
 
 - Spec and checker: each input rule names its source after the condition, as in `not (gate_open and battery_low) | source: site safety officer`, with an optional `why:`. New rule N22 warns about a rule with no source; a bracketed source is an open value. The reconciler keeps one copy of a condition that two sets share and names both sources.
