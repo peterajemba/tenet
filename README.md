@@ -8,7 +8,7 @@
 
 Tenet Spec is an open requirements language and a deterministic toolchain for writing clear, verifiable specifications that people and coding agents read the same way. **No AI model takes part in checking, reconciling, or compiling**, so the same input always gives the exact same result.
 
-Each tenet pairs one exact behavior with the check that shows it holds. The tools check a set of tenets against 23 fixed rules, reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
+Each tenet pairs one exact behavior with the check that shows it holds. The tools check a set of tenets against [23 fixed rules](#the-23-rules), reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
 
 > **Status:** early public release, version 0.4. The syntax and rules are open for feedback.
 
@@ -64,7 +64,7 @@ It has limits worth knowing. The reconciler finds clashes between requirements t
 
 | Folder | Tool | What it does |
 | :--- | :--- | :--- |
-| `notation/` | `SPEC.md`, `reqcheck.py` | Tenet's specification, and a checker that applies it: checks a set of tenets against 23 fixed rules and lists every open value as a question |
+| `notation/` | `SPEC.md`, `reqcheck.py` | Tenet's specification, and a checker that applies it: checks a set of tenets against [23 fixed rules](#the-23-rules) and lists every open value as a question |
 | `reconciler/` | `reconcile.py` | Merges several sets into one, turns gaps and clashes into questions, folds in answers, and renders the set as text, notation, or a state diagram, with scores |
 | `compiler/` | `reqcompile.py` | Turns a checked set into acceptance tests, with steps for a person or an agent to write, a Given/When/Then feature file, and a trace table |
 | `tools/` | `trace_check.py` | Traces requirement IDs to tests in both directions. With `--strict` it fails a build when a requirement has no test or a test fails |
@@ -72,6 +72,20 @@ It has limits worth knowing. The reconciler finds clashes between requirements t
 | `examples/` | `billing/`, `seeded_bugs/` | A realistic, messy case: two teams' notes on subscription billing, settled into one set. And 33 bugs planted in that set, with what the tools catch and what they miss on purpose |
 
 Every example system is invented for teaching: no real company, product, person, or data.
+
+## The 23 rules
+
+`reqcheck.py` applies these and no others. Each finding names its rule, and [section 8 of the specification](notation/SPEC.md#8-checker-rules) defines them in full, with which are errors and which are warnings.
+
+| About | Rules |
+| :--- | :--- |
+| The file | **N00** every line can be read |
+| A requirement's text | **N01** exactly one "shall" · **N02** starts with WHEN, WHILE, IF, WHERE or a system's name · **N03** IF has its THEN · **N04** the Pattern matches the text · **N05** no words that can't be tested, such as "quickly" · **N06** no pronouns · **N07** capitalized words are in the glossary · **N08** every number has a unit |
+| A requirement's fields | **N09** the fields its risk level needs are there · **N10** each ID is used once · **N16** Terms names only glossary terms |
+| The state table | **N11** every high-risk requirement is in it, or says why not · **N12** it names only known states, events and requirements · **N13** no empty cell · **N14** every state has a way out |
+| Clashes between events | **N17** two events on one step never lead to different next states, unless the owner says which wins · **N18** a row that says `n/a` really can't happen · **N19** one priority line per state, each event once · **N20** a table has guards, so clashes can be checked |
+| Input rules | **N21** the rules can all hold at once · **N22** each rule names its source |
+| Open questions | **N15** lists every open value in brackets, as a question for the owner |
 
 ## Quick start
 

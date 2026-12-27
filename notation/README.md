@@ -61,6 +61,12 @@ print clean JSON.
 | N14 | error | Every state has an event that leads out of it |
 | N15 | info | Every open value in brackets, listed as a question for the owner |
 | N16 | warning | The Terms field names only glossary terms |
+| N17 | error or warning | Two events that can happen on one step don't lead to different next states, unless Priorities says which wins; each event has a guard |
+| N18 | warning | A row that says `n/a` has an event that can't happen in that state |
+| N19 | warning | One priority line for each state, naming each event once |
+| N20 | warning | A state table has guards, so clashes can be checked |
+| N21 | warning | The input rules can all hold at once |
+| N22 | warning | Each input rule names its source |
 
 ## What it can't check
 

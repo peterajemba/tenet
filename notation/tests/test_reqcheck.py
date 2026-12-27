@@ -848,3 +848,17 @@ class AmbiguityLimit(unittest.TestCase):
             result = self.run_cli(self.OPEN, "--max-ambiguity", *value)
             self.assertEqual(result.returncode, 2, value)
             self.assertIn("needs a number of bits", result.stderr)
+
+
+class RuleLists(unittest.TestCase):
+
+    def test_every_page_that_lists_the_rules_lists_them_all(self):
+        import re
+        with open(os.path.join(NOTATION, "reqcheck.py"), encoding="utf-8") as f:
+            rules = set(re.findall(r'(?:Finding|NotExact)\("(N\d\d)"', f.read()))
+        self.assertEqual(rules, {f"N{n:02d}" for n in range(23)})
+        for page, row in (("SPEC.md", r"^\| (N\d\d) \|"), ("README.md", r"^\| (N\d\d) \|"),
+                          (os.path.join("..", "README.md"), r"\*\*(N\d\d)\*\*")):
+            with open(os.path.join(NOTATION, page), encoding="utf-8") as f:
+                listed = re.findall(row, f.read(), re.MULTILINE)
+            self.assertEqual(sorted(listed), sorted(rules), page)
