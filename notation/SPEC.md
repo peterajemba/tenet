@@ -256,14 +256,24 @@ A checker for version 0.4 applies these rules and no others. The rules are fixed
 | N14 | Error | A state with no event that leads out of it |
 | N15 | Info | Every open value, as a question for the owner |
 | N16 | Warning | A Terms field naming something that isn’t a glossary term |
-| N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step, with no happening event beating either (exact check new in 0.4), and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a pair of guards with more inputs than the checker tries (warning) |
-| N18 | Warning (new in 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state |
+| N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step, with no happening event beating either (exact check new in 0.4), and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a state, or a pair of guards, with more inputs than the checker tries (warning) |
+| N18 | Warning (new in 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state. Also a row it can't check, because the guard uses more inputs than the checker tries |
 | N19 | Warning (new in 0.3) | A second priority line for one state, which the checker ignores, or a priority line that names an event more than once |
 | N20 | Warning (new in 0.3) | A state table with no guards in which some state has rows leading to different next states, named in the message: the checker can't tell whether those events happen on the same step, so it can't check them for clashes. Rows whose next state is `n/a` or an open value are left out |
-| N21 | Warning (new in 0.4) | Input rules that can't all hold at once, so no step is possible. N00 also covers an input rule that can't be read or uses a name not in Inputs, and Input rules with no Inputs |
+| N21 | Warning (new in 0.4) | Input rules that can't all hold at once, so no step is possible, or rules that use more inputs than the checker tries, so it can't tell. N00 also covers an input rule that can't be read or uses a name not in Inputs, and Input rules with no Inputs |
 | N22 | Warning (new in 0.4) | An input rule with no `source:`. N00 also covers a part after the condition that isn't `name: value` |
 
-A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the state's guards use, so it needs no solver and always gives the same answer (new in 0.4; version 0.3 tried the inputs of the two guards only, and ignored third events). The reference checker tries at most 16 inputs per state, that is 65,536 assignments. For a state with more, it checks one pair at a time as 0.3 does, and warns about a pair whose two guards use more than 16.
+A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the state's guards use, so it needs no solver and always gives the same answer (new in 0.4; version 0.3 tried the inputs of the two guards only, and ignored third events). 
+**The 16-input limit.** The reference checker tries at most 16 inputs together, that is 65,536 assignments, counting the inputs that input rules bring in. Above that, it does less, and always says so with a warning:
+
+| What uses more than 16 inputs | What the checker does | What that costs |
+| --- | --- | --- |
+| The guards of one state | Checks one pair of events at a time, as 0.3 does (N17 warning naming the state) | It still finds every clash between the pairs it checks, since a clash is always between two events. It can also report one that a third event always settles |
+| The two guards of one pair | Doesn't check the pair (N17 warning naming the pair) | A clash between those two events can be missed |
+| One guard whose row says `n/a` | Doesn't check the row (N18 warning) | A step with no next state can be missed |
+| The input rules | Doesn't check that they can all hold (N21 warning) | Rules that rule out every step can be missed |
+
+So above the limit, a state with no N17 error and no pair left unchecked still has one next state on every step. The ambiguity score isn't given for a state above the limit. For a set where nothing may go unchecked, `--require-exact` makes the checker, or the reconciler on the merged set, exit with code 1 when it gives any of these warnings. The remedy is a smaller state: split it, or replace several inputs with one that names what they mean together. A solver such as Z3 could go further, but it is left out on purpose: the tools run on standard Python alone, and a second engine could pick a different example step for the same file.
 
 With the exact check, N17 is silent exactly when the table gives one next state on every step, as long as every event has a guard, no row says `n/a` and no next state is an open value: N18, N20 and N15 report the cases left out. A clean result then means the table is settled, and a clash means some step has two possible next states. The reference checker's tests check this both ways on random tables.
 
@@ -278,7 +288,7 @@ FILE:LINE: RULE SEVERITY WHERE: MESSAGE
 robot_flawed.tenet:42: N03 error R40: IF with no THEN.
 ```
 
-The last line counts errors, warnings and open values. A checker should exit with code 1 when there is an error and 0 otherwise, so it can run in a build. With `--json`, the reference checker prints the same findings as a list of objects. Section 8.4 describes one more line, the ambiguity score, which comes before the counts (new in 0.4).
+The last line counts errors, warnings and open values. A checker should exit with code 1 when there is an error and 0 otherwise, so it can run in a build. With `--require-exact`, it also exits with code 1 when part of the check wasn't exact, and says why on standard error. With `--json`, the reference checker prints the same findings as a list of objects. Section 8.4 describes one more line, the ambiguity score, which comes before the counts (new in 0.4).
 
 ### 8.2 What the reference checker finds in the flawed example
 
