@@ -14,7 +14,8 @@ new rule needs:
 
 - the mistake it catches, with a short example that breaks it and one that
   passes;
-- why a program can find it without judgment;
+- why a program can find it without judgment (see "What Tenet doesn't do, on
+  purpose" in the README);
 - whether it should start as a warning (new rules do, for at least one
   version, so existing sets don't fail without notice).
 
