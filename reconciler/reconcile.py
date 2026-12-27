@@ -1183,7 +1183,7 @@ def main(argv):
             paths.append(arg)
             i += 1
     if not paths:
-        print(__doc__.strip().splitlines()[2].strip())
+        print("Usage:\n" + __doc__.split("\n\n")[2])
         return 2
     aliases = None
     if glossary_path:

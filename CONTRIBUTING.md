@@ -24,6 +24,8 @@ Rule numbers are never reused.
 ## Changing code
 
 - Python 3.10 or later, standard library only.
+- The `tenet` command only passes on to the scripts. Put new behavior in a
+  script, and a new script in the table in `tenet/cli.py`.
 - Add or update tests, and run all the suites before you send a change:
 
 ```
@@ -32,6 +34,7 @@ python -m unittest discover -s reconciler/tests
 python -m unittest discover -s compiler/tests
 python -m unittest discover -s tools/tests
 python -m unittest discover -s examples/tests
+python -m unittest discover -s tenet/tests
 ```
 
 - Example systems must be invented: no real company, product, person or data.

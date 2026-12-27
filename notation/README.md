@@ -9,6 +9,9 @@ The full rules are in `SPEC.md`, "Tenet, version 0.4",
 licensed under CC BY 4.0. This folder holds the reference checker for that
 version.
 
+Once the `tenet` command is installed (see the top README), `tenet req check` runs this
+script: type it wherever this page says `python notation/reqcheck.py`.
+
 ## Run it
 
 ```

@@ -11,6 +11,9 @@ model takes part, so the same files and answers always give the same result.
 It tells you that a set is well formed and where it needs the owner. It can't
 tell you that the set is right.
 
+Once the `tenet` command is installed (see the top README), `tenet reconcile` runs this
+script: type it wherever this page says `python reconciler/reconcile.py`.
+
 ## Try the example
 
 Two invented workshops wrote notes about the same warehouse robot.

@@ -1,5 +1,8 @@
 # Tools for a build
 
+Once the `tenet` command is installed (see the top README), `tenet trace check`
+and `tenet owner check` run these two. `tenet trace check` is always strict.
+
 ## `trace_check.py`: every requirement has a test
 
 Traces requirement IDs to tests in both directions. With `--strict` it exits

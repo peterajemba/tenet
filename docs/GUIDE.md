@@ -9,6 +9,9 @@ This guide takes about 15 minutes. You'll write three requirements for an
 invented smart door lock, check them, and turn them into acceptance tests.
 The full rules are in `notation/SPEC.md`.
 
+The commands start with `tenet`. Get it with `pip install .` in a copy of the
+repository, or type `python -m tenet` in its place there.
+
 ## Why Tenet
 
 A person reading a vague requirement fills the gaps with what they think you
@@ -40,7 +43,7 @@ Risk: Medium
 ```
 
 ```
-python notation/reqcheck.py draft.tenet
+tenet req check draft.tenet
 ```
 
 ```text
@@ -87,7 +90,7 @@ Verify: Test: enter a correct Code; the Lock unlocks within 1 second.
 `docs/examples/first_set.tenet` holds three requirements at three risk levels:
 
 ```
-python notation/reqcheck.py docs/examples/first_set.tenet
+tenet req check docs/examples/first_set.tenet
 ```
 
 ```text
@@ -105,8 +108,8 @@ their sets, turns clashes and gaps into questions, and folds your answers back
 in:
 
 ```
-python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --render questions
-python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --out merged.tenet
+tenet reconcile reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --render questions
+tenet reconcile reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --out merged.tenet
 ```
 
 It can also render a set as plain text or as a state diagram.
@@ -114,7 +117,7 @@ It can also render a set as plain text or as a state diagram.
 ## 5. Turn requirements into tests
 
 ```
-python compiler/reqcompile.py docs/examples/first_set.tenet --out build
+tenet compile docs/examples/first_set.tenet --out build
 ```
 
 The compiler writes one acceptance test per requirement, a steps file for a
