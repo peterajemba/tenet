@@ -1,0 +1,74 @@
+rules: designer/designs/rules.yaml
+system: shop-app
+
+traits:
+  needs_search_indexing:
+    value: yes
+    by: docs
+    evidence: "Product and category pages need to appear in Google search results."
+  has_user_accounts:
+    value: yes
+    by: person
+    evidence: "Shoppers sign in to check out and view order history."
+  offline_required:
+    value: no
+    by: person
+    evidence: "Orders and inventory require an active connection."
+
+decisions:
+  rendering:
+    option: server_rendered
+  auth_mode:
+    option: sessions
+
+levels:
+  feature:
+    checkout:
+      traits:
+        needs_live_updates:
+          value: no
+          by: person
+          evidence: "Totals refresh when the user updates shipping or applies a code."
+        sensitive_data:
+          value: yes
+          by: docs
+          evidence: "Handles shipping addresses and payment tokens."
+        allows_stale_data:
+          value: no
+          by: person
+          evidence: "Prices and stock counts must be exact before charging."
+      decisions:
+        updates:
+          option: on_refresh
+        data_access:
+          option: user_on_demand
+        caching:
+          option: private_cache
+          why: "allows_stale_data is no, so the rules leave caching to a person. We use a short private cache cleared on every cart mutation."
+
+    search:
+      traits:
+        needs_live_updates:
+          value: yes
+          by: person
+          evidence: "Inventory badges update live while shoppers browse results."
+        supports_push:
+          value: yes
+          by: probe
+          evidence: "Verified server-sent events endpoint streams stock updates."
+        sensitive_data:
+          value: no
+          by: docs
+          evidence: "Catalog search results are public."
+        allows_stale_data:
+          value: yes
+          by: person
+          evidence: "Search rankings can lag catalog edits by a few minutes."
+      decisions:
+        updates:
+          option: polling
+          deviation: "Polling every 30 seconds avoids keeping open push connections for thousands of browse-only search tabs."
+        data_access:
+          option: user_scoped
+        caching:
+          option: shared_cdn
