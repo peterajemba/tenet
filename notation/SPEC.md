@@ -223,6 +223,8 @@ An input rule is a claim about the world the system runs in, so it needs the sam
 
 Match the precision of a requirement to what a wrong build would cost.
 
+The person who writes a requirement proposes its level, and the owner of the requirements decides it. A tool must not work out or change a level by itself. The level sets which fields the requirement needs, and nothing else: it doesn't say which of two clashing requirements wins.
+
 | Risk | Examples | What the requirement needs |
 | --- | --- | --- |
 | Low | Colors, layout, wording on a screen | ID, Text, Pattern, Risk, Verify |
