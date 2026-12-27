@@ -1,0 +1,3 @@
+# Phrases the two teams use for one thing, agreed by the invented owner.
+# canonical: alias1, alias2
+a Payment fails: a card is declined, a charge is declined

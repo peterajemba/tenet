@@ -67,6 +67,7 @@ It has limits worth knowing. The reconciler finds clashes between requirements t
 | `compiler/` | `reqcompile.py` | Turns a checked set into acceptance tests, with steps for a person or an agent to write, a Given/When/Then feature file, and a trace table |
 | `tools/` | `trace_check.py` | Traces requirement IDs to tests in both directions. With `--strict` it fails a build when a requirement has no test or a test fails |
 | | `owner_check.py` | Fails a build when a commit answers, settles, hides or silences something that is the requirement owner's to decide, with no word that the owner approved it. Git hook and GitHub Actions templates are in [`tools/`](tools/README.md) |
+| `examples/` | `billing/`, `seeded_bugs/` | A realistic, messy case: two teams' notes on subscription billing, settled into one set. And 33 bugs planted in that set, with what the tools catch and what they miss on purpose |
 
 Every example system is invented for teaching: no real company, product, person, or data.
 
@@ -117,6 +118,7 @@ python -m unittest discover -s notation/tests
 python -m unittest discover -s reconciler/tests
 python -m unittest discover -s compiler/tests
 python -m unittest discover -s tools/tests
+python -m unittest discover -s examples/tests
 ```
 
 ## Contributing
