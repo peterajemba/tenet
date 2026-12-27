@@ -7,6 +7,9 @@ compiler. Turning the tests into working code is a later step.
 Like a compiler, it checks before it builds. If the notation checker finds an
 error, it stops and lists the errors. `--force` builds anyway.
 
+Once the `tenet` command is installed (see the top README), `tenet compile` runs this
+script: type it wherever this page says `python compiler/reqcompile.py`.
+
 ## Try it
 
 ```

@@ -28,6 +28,7 @@ jobs:
           python -m unittest discover -s compiler/tests
           python -m unittest discover -s tools/tests
           python -m unittest discover -s examples/tests
+          python -m unittest discover -s tenet/tests
 
       - name: Reconcile, compile and trace the example
         run: |
@@ -37,3 +38,14 @@ jobs:
           python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --questions reconciler/examples/builder_questions.txt
           python compiler/reqcompile.py /tmp/tenet-build/merged.tenet --out /tmp/tenet-build/build
           python tools/trace_check.py compiler/examples/gate_robot.tenet compiler/examples/build --run --strict
+
+      - name: Install the tenet command and use it from another folder
+        run: |
+          pip install .
+          cp -r reconciler/examples /tmp/tenet-examples
+          cd /tmp
+          tenet --version
+          tenet reconcile tenet-examples/safety_workshop.tenet tenet-examples/product_workshop.tenet --answers tenet-examples/answers.txt --out cli/merged.tenet
+          tenet req check cli/merged.tenet
+          tenet compile cli/merged.tenet --out cli/build
+          tenet trace check cli/merged.tenet cli/build

@@ -373,7 +373,7 @@ def main(argv):
         out_dir = argv[argv.index("--out") + 1]
         args.remove(out_dir)
     if len(args) != 1 or not out_dir:
-        print(__doc__.strip().splitlines()[2].strip())
+        print("Usage:\n" + __doc__.split("\n\n")[2])
         return 2
     path = args[0]
     with open(path, encoding="utf-8") as f:

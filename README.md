@@ -140,24 +140,27 @@ Every example system is invented for teaching: no real company, product, person,
 Python 3.10 or later. Everything uses the standard library, so there's nothing to install. Run from the repository root. The commands write to a `tmp_build` folder, which git ignores, so your working tree stays clean. On Windows, put each command on one line.
 
 ```bash
+# 0. Get the tenet command (or type "python -m tenet" in place of "tenet", with no install)
+pip install .
+
 # 1. Check a set against the 23 fixed rules
-python notation/reqcheck.py notation/examples/robot.tenet
+tenet req check notation/examples/robot.tenet
 
 # 2. Reconcile two teams' sets, folding in the owner's answers
-python reconciler/reconcile.py \
+tenet reconcile \
   reconciler/examples/safety_workshop.tenet \
   reconciler/examples/product_workshop.tenet \
   --answers reconciler/examples/answers.txt \
   --out tmp_build/merged.tenet
 
 # 3. Compile the settled set into acceptance tests and a trace table
-python compiler/reqcompile.py tmp_build/merged.tenet --out tmp_build/build
+tenet compile tmp_build/merged.tenet --out tmp_build/build
 
-# 4. Trace requirements to tests; --strict fails if a requirement has no test
-python tools/trace_check.py tmp_build/merged.tenet tmp_build/build --strict
+# 4. Trace requirements to tests; this fails if a requirement has no test
+tenet trace check tmp_build/merged.tenet tmp_build/build
 ```
 
-When a requirement has no test, `trace_check.py --strict` says so and exits with code 1, so CI can block the merge:
+When a requirement has no test, `tenet trace check` says so and exits with code 1, so CI can block the merge:
 
 ```text
 Requirements with no test: R12
@@ -165,11 +168,19 @@ Requirements with no test: R12
 Strict check: FAILED
 ```
 
-`reqcheck.py --max-ambiguity BITS` and `--strict` do the same for a state table that still leaves behavior open.
+`tenet req check` and `tenet reconcile` do the same with `--max-ambiguity BITS` or `--strict`, for a state table that still leaves behavior open.
 
 The compiled tests fail until someone writes their steps. That's the right start for acceptance tests. `compiler/examples/build/` shows a set with its steps written and every test passing.
 
-Each folder has its own README.
+| Command | Script it runs | Exits with code 1 when |
+| :--- | :--- | :--- |
+| `tenet req check` | `notation/reqcheck.py` | The set has an error, or goes over a limit you give |
+| `tenet reconcile` | `reconciler/reconcile.py` | The merged set goes over a limit you give |
+| `tenet compile` | `compiler/reqcompile.py` | The set has an error, so nothing was compiled |
+| `tenet trace check` | `tools/trace_check.py --strict` | A requirement has no test, a test names an unknown requirement, or, with `--run`, a test fails |
+| `tenet owner check` | `tools/owner_check.py` | A commit decides something for the requirements' owner |
+
+`tenet help COMMAND` shows the options. The scripts still run by themselves, with the same options and output, so nothing that calls them has to change. Each folder has its own README.
 
 ### For coding agents
 
@@ -183,6 +194,7 @@ python -m unittest discover -s reconciler/tests
 python -m unittest discover -s compiler/tests
 python -m unittest discover -s tools/tests
 python -m unittest discover -s examples/tests
+python -m unittest discover -s tenet/tests
 ```
 
 ## Contributing
