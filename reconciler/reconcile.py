@@ -13,8 +13,8 @@ The reconciler:
 1. reads one or more sets, even small ones with a few requirements each,
 2. merges them into one model, and turns every clash between them into a
    question (two meanings for a term, two texts for an ID, two answers for
-   the same state table cell, two requirements that answer the same trigger
-   differently),
+   the same state table cell, two requirements that give different
+   responses under the same condition),
 3. runs the notation checker on the model and turns what only the owner can
    settle into more questions (open values, undefined terms, missing fields,
    numbers with no unit, vague words, empty state table cells),
@@ -543,7 +543,7 @@ def _condition(text, aliases=None):
 
 
 def overlaps(model, aliases=None):
-    """Pairs of requirements that answer the same trigger in different ways."""
+    """Pairs of requirements that give different responses under the same condition."""
     groups = {}
     for r in model.requirements:
         c = _condition(r.get("Text"), aliases)
@@ -565,9 +565,9 @@ def model_questions(model, findings, aliases=None):
     for a, b in overlaps(model, aliases):
         # Say so when only the glossary file makes the two conditions the same.
         by_alias = "" if _condition(a.get("Text"))[1] == _condition(b.get("Text"))[1] else \
-            "The glossary file says their triggers mean the same. "
+            "The glossary file says their conditions mean the same. "
         qs.append(Question(f"overlap:{a.id}+{b.id}", "overlap",
-                           f"{a.id} and {b.id} answer the same trigger differently. {by_alias}"
+                           f"{a.id} and {b.id} give different responses under the same condition. {by_alias}"
                            f"{a.id}: \"{a.get('Text')}\" {b.id}: \"{b.get('Text')}\" "
                            "Can both hold, or does one win?",
                            ["both hold", f"{a.id} wins", f"{b.id} wins"]))

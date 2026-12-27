@@ -102,7 +102,7 @@ class Merging(unittest.TestCase):
 
 class Questions(unittest.TestCase):
 
-    def test_overlap_same_trigger_different_response(self):
+    def test_overlap_same_condition_different_response(self):
         other = "WHEN the Gate is opened, the Robot shall finish the current move."
         result = run(HEADER + req(GOOD, "R1") + req(other, "R2"))
         self.assertIn("overlap:R1+R2", keys(result))
@@ -449,7 +449,7 @@ class GlossaryOfAliases(unittest.TestCase):
     def test_aliased_conditions_meet_in_one_question(self):
         _, asked = self.overlap_questions(self.GATE, self.DOOR, glossary=self.FILE)
         self.assertEqual([q.key for q in asked], ["overlap:R1+R2"])
-        self.assertIn("The glossary file says their triggers mean the same.", asked[0].prompt)
+        self.assertIn("The glossary file says their conditions mean the same.", asked[0].prompt)
 
     def test_without_an_alias_they_stay_separate(self):
         self.assertEqual(self.overlap_questions(self.GATE, self.DOOR)[1], [])
