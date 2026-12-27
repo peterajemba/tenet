@@ -29,6 +29,7 @@ Two invented workshops write requirements for the same warehouse robot.
 ```text
 ID: R12
 Text: WHEN the Gate is opened, every Robot in the Zone shall Stop.
+Risk: High
 ```
 
 `reconciler/examples/product_workshop.tenet`:
@@ -36,6 +37,7 @@ Text: WHEN the Gate is opened, every Robot in the Zone shall Stop.
 ```text
 ID: R4
 Text: WHEN the Gate is opened, the Robot shall finish the current Shelf move.
+Risk: Medium
 ```
 
 `reconcile.py` merges both sets and, before any code is written, asks:
@@ -75,6 +77,20 @@ Scenario: R12 WHEN the Gate is opened, every Robot in the Zone shall Stop.
 | **Verify** | What a test or an inspection does to the *built system*: show that it behaves as the tenet says. Every tenet has a `Verify` field that says how |
 
 So a set can pass every check and still describe a system that nobody has verified, or the wrong system.
+
+### What `High` means, and who says so
+
+`Risk` answers one question: what would it cost if this were built wrong? The person who writes a requirement proposes a level, and the owner of the requirements decides. The tools never work it out or change it. If it is missing, the reconciler asks.
+
+| Risk | For example | What the requirement then needs |
+| :--- | :--- | :--- |
+| Low | Colors, layout, wording on a screen | The basics: ID, Text, Pattern, Risk, Verify |
+| Medium | Money, personal data, customer trust, lost work | A Source as well: who asked for it |
+| High | Safety, security, anything a regulator checks | A Why as well, and a place in the state table, or the reason it needs none |
+
+The level is there so that care goes where a mistake is expensive: nobody has to justify a button color, and nobody can add a safety rule with no reason. It doesn't settle clashes. R12 won above because the owner said so, not because it is High.
+
+The compiler copies the level into the trace table and the feature file, as the tag `@High`, so a team can run the high-risk scenarios first, or on every build, with its test runner's tag filter.
 
 ## Where Tenet fits
 
