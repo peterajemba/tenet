@@ -129,9 +129,17 @@ header in a set, which says what a term means.
 
 ## In a build
 
-The reconciler exits with code 0 whatever it reports. With `--require-exact`,
-it exits with code 1 when the merged set uses more than 16 inputs in a state, a
-row or the input rules, so part of the check wasn't done on every step.
+The reconciler exits with code 0 whatever it reports, unless you give a limit.
+Each of these exits with code 1 and says why on standard error:
+
+| Option | Fails when |
+|---|---|
+| `--max-ambiguity BITS` | The merged state table leaves more than BITS bits open, or the score can't be given |
+| `--require-exact` | A state, a row or the input rules use more than 16 inputs, so part of the check wasn't done on every step |
+| `--strict` | Either of the above, with a limit of 0 bits, or a question is still open, or the checker finds an error in the merged set |
+
+Open questions matter here because two requirements can clash with no state
+table to show it, so 0 bits alone doesn't mean that a set is settled.
 
 ## What it asks about
 

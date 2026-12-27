@@ -5,6 +5,7 @@ when its rules change; the tools say which spec versions they read.
 
 ## Unreleased
 
+- Checker and reconciler: `--max-ambiguity BITS` exits with code 1 when the state table leaves more than that many bits open, or when the score can't be given, so a build can block an unsettled set with no wrapper script. `--strict` is a limit of 0 bits with `--require-exact`; in the reconciler it also fails on an open question or a checker error in the merged set. The reasons go to standard error, so the JSON and rendered outputs are unchanged.
 - Checker: the 16-input limit is never silent. A state whose guards use more than 16 inputs now gets an N17 warning that it was checked one pair of events at a time, and an `n/a` row (N18) or input rules (N21) above the limit get a warning that they weren't checked. `--require-exact`, in the checker and the reconciler, exits with code 1 on any of these. No set within the limit gets a different result. The checker now refuses an option it doesn't know. Spec section 8 says what the pairwise check can and can't miss.
 - Reconciler: `--glossary FILE` reads `canonical: alias1, alias2` lines and compares conditions and responses as if each alias were its canonical phrase, so two teams that name one thing two ways get the overlap question they would otherwise miss. It is a fixed lookup, used only to compare: every output keeps the original wording. A phrase given two meanings stops the run and names the line.
 

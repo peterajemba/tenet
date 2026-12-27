@@ -317,7 +317,7 @@ The score counts the ways the owner could still settle the table. A way to settl
 
 In the guard example, each of Moving and Docking has one step where the Gate opens and the Battery is low, with two possible next states, so each leaves 1 bit and the set leaves 2. A row whose next state is open, in a set with five states, leaves log2 5, about 2.32 bits, when its event can decide a step. Rows that say `n/a` are left out, as are events that a holding event always beats.
 
-The score isn't a rule: it never fails a check, and it isn't counted in the last line. The checker gives no score for a set without guards, or with an event that has no readable guard, and says why. It skips a state whose guards use more than 16 inputs, or that has too many ways to settle to count, and says which. `--ambiguity` prints the score as JSON, with each state's share.
+The score isn't a rule: it never fails a check on its own, and it isn't counted in the last line. A team that wants a build to stop on an unsettled table sets a limit: `--max-ambiguity BITS` makes the reference checker exit with code 1 when the score is above the limit or can't be given, and `--strict` is `--max-ambiguity 0` with `--require-exact`. The checker gives no score for a set without guards, or with an event that has no readable guard, and says why. It skips a state whose guards use more than 16 inputs, or that has too many ways to settle to count, and says which. `--ambiguity` prints the score as JSON, with each state's share.
 
 ## 9. What fixed rules can’t check
 

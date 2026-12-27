@@ -2,7 +2,8 @@
 
 Usage, from the repository root:
 
-    python notation/reqcheck.py FILE.tenet [--json | --ambiguity] [--require-exact]
+    python notation/reqcheck.py FILE.tenet [--json | --ambiguity]
+        [--max-ambiguity BITS] [--require-exact] [--strict]
 
 The notation and every rule below are described in the open spec,
 "Tenet: open spec, version 0.4". The rules are fixed: the
@@ -10,7 +11,9 @@ checker uses no AI model, so the same file always gets the same findings.
 
 Exit code: 1 if there is at least one error, otherwise 0. With --require-exact,
 also 1 when a state, a row or the input rules use more than 16 inputs, so that
-part of the check wasn't done on every step.
+part of the check wasn't done on every step. With --max-ambiguity BITS, also 1
+when the state table leaves more than BITS bits open, or the score can't be
+given. --strict is --require-exact and --max-ambiguity 0 together.
 
 The checker reads the file into a small model (RequirementSet, Requirement,
 TableRow). Later tools, such as a reconciler, can import parse() and build on
@@ -967,8 +970,11 @@ def report(path, findings, rs=None):
     return "\n".join(lines)
 
 
-def gate(findings, require_exact=False):
-    """One line for each optional limit the set doesn't meet; an empty list when it meets all."""
+def gate(rs, findings, require_exact=False, max_ambiguity=None):
+    """One line for each optional limit the set doesn't meet; an empty list when it meets all.
+
+    A state table whose score can't be given fails max_ambiguity, since nothing shows
+    that it is under the limit. A set with no state table has nothing to score."""
     failed = []
     if require_exact:
         gaps = [f for f in findings if isinstance(f, NotExact)]
@@ -976,21 +982,58 @@ def gate(findings, require_exact=False):
             shown = "; ".join(f"{f.rule} {f.where}" for f in gaps)
             failed.append(f"Not exact: {len(gaps)} part{'s' if len(gaps) > 1 else ''} of the check "
                           f"used more than {MAX_GUARD_INPUTS} inputs ({shown}).")
+    if max_ambiguity is not None and rs.table:
+        score = ambiguity(rs)
+        if score["bits"] is None:
+            failed.append(f"Too ambiguous: the limit is {max_ambiguity:g} bits, and the score can't be "
+                          f"given. {ambiguity_line(rs) or 'Ambiguity: not computed, because ' + score['reason'] + '.'}")
+        elif score["bits"] > max_ambiguity:
+            shares = ", ".join(f"{s} {b:.2f}" for s, b in score["states"].items() if b)
+            failed.append(f"Too ambiguous: {score['bits']:.2f} bits left open, and the limit is "
+                          f"{max_ambiguity:g} ({shares}).")
     return failed
 
 
-USAGE = "python notation/reqcheck.py FILE.tenet [--json | --ambiguity] [--require-exact]"
-FLAGS = ("--json", "--ambiguity", "--require-exact")
+def read_bits(value):
+    """The limit given to --max-ambiguity, a number of bits from 0 up. Raises ValueError."""
+    try:
+        bits = float(value)
+    except (TypeError, ValueError):
+        bits = -1
+    if not 0 <= bits < float("inf"):
+        raise ValueError(f"--max-ambiguity needs a number of bits, 0 or more, not '{value or ''}'.")
+    return bits
+
+
+USAGE = ("python notation/reqcheck.py FILE.tenet [--json | --ambiguity] "
+         "[--max-ambiguity BITS] [--require-exact] [--strict]")
+FLAGS = ("--json", "--ambiguity", "--require-exact", "--strict")
 
 
 def main(argv):
-    args = [a for a in argv if not a.startswith("--")]
-    unknown = [a for a in argv if a.startswith("--") and a not in FLAGS]
-    if len(args) != 1 or unknown:
-        if unknown:
-            print(f"Unknown option {unknown[0]}.", file=sys.stderr)
+    args, limit, problem = [], None, None
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--max-ambiguity":
+            i += 1
+            try:
+                limit = read_bits(argv[i] if i < len(argv) else None)
+            except ValueError as e:
+                problem = str(e)
+        elif arg.startswith("--") and arg not in FLAGS:
+            problem = f"Unknown option {arg}."
+        elif not arg.startswith("--"):
+            args.append(arg)
+        i += 1
+    if len(args) != 1 or problem:
+        if problem:
+            print(problem, file=sys.stderr)
         print(f"Usage: {USAGE}")
         return 2
+    strict = "--strict" in argv
+    if strict and limit is None:
+        limit = 0
     path = args[0]
     with open(path, encoding="utf-8") as f:
         rs = parse(f.read())
@@ -1001,7 +1044,7 @@ def main(argv):
         print(json.dumps([f.__dict__ for f in findings], indent=2))
     else:
         print(report(path, findings, rs))
-    failed = gate(findings, "--require-exact" in argv)
+    failed = gate(rs, findings, strict or "--require-exact" in argv, limit)
     for line in failed:     # on stderr, so --json stays readable by a program
         print(line, file=sys.stderr)
     return 1 if failed or any(f.severity == "error" for f in findings) else 0
