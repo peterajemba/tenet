@@ -1,0 +1,28 @@
+# GitHub Actions template: fail a pull request with a commit that changes the
+# requirement owner's decisions without an "Owner-approved: NAME" line.
+# See tools/README.md. Copy to .github/workflows/ and set the path to your copy
+# of Tenet. Name your answers files with --answers if they aren't *answers*.txt.
+name: Owner check
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  owner-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Leave the owner's decisions to the owner
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python tools/owner_check.py "$BASE" HEAD --protect ".github/workflows/*"
