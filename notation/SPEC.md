@@ -329,6 +329,12 @@ The score isn't a rule: it never fails a check on its own, and it isn't counted 
 
 A checker can’t tell whether a requirement is necessary, whether it says what the owner meant, whether two requirements conflict in meaning beyond the clashes guards can show, or what the set leaves out beyond its state table. A clean result means the set is well formed, not that it is right. Those judgments need a person.
 
+Some things are left out on purpose, so that the same file always gets the same findings and any tool can follow this spec:
+
+- **Meaning.** A conforming checker doesn't use an AI model or any other measure of how alike two phrases are. A tool may compare phrases that a person has listed as the same, as the reference reconciler does with a glossary file.
+- **Decisions.** A conforming tool reports what is open and doesn't settle it: no default values, no winner picked by risk or by order.
+- **Conditions on numbers.** Guards and input rules stay true or false (section 8).
+
 ## 10. Versions and change
 
 - A file states its version in the `Tenet:` header, and a checker states which versions it reads.

@@ -98,6 +98,16 @@ Tenet sits between a product document and the code. It is stricter than prose, s
 
 It has limits worth knowing. The reconciler finds clashes between requirements that word their condition the same way, or whose wordings a glossary file matches, not ones that merely mean the same. Since version 0.2, a set can give its state table's events guards over true-or-false inputs, and the checker then fails any two events that can happen on the same step and lead to different states (rule N17), until the owner says which wins. Since version 0.3, it also warns when a table has no guards at all, since it can't then look for such clashes (rule N20). Since version 0.4, the check is exact: it reports a clash only when some step really has two next states, it skips steps that a set's input rules rule out, and it says how many bits of the table's behavior a set still leaves open. The exact check tries up to 16 inputs per state. Above that, the checker compares events two at a time and warns you: it still finds clashes between the pairs it can check, but may also report one that a third event always settles, and it names any pair it couldn't check. `--require-exact` fails the check in either case ([the limit in full](notation/SPEC.md#8-checker-rules)). A clean check means a set is well formed, not that it is right: whether a requirement is needed, and whether it says what the owner meant, still takes a person.
 
+## What Tenet doesn't do, on purpose
+
+- **It doesn't guess at meaning.** No AI model and no semantic matching inside the checker, the reconciler or the compiler. `--glossary` is a lookup of phrases that a person listed, not a judgment that two phrases are alike.
+- **It doesn't decide.** The tools ask; the owner answers. They never pick a default, rank two requirements by risk, or apply what a builder assumed.
+- **It doesn't say that a set is right.** A clean check means that it is well formed. [Seeded bugs](examples/seeded_bugs/README.md) shows seven kinds of mistake that pass clean.
+- **It doesn't need a solver.** Guards are true or false, with no conditions on numbers, so the tools run on standard Python alone and give the same example step every time.
+- **It doesn't write the product's code.** The compiler stops at tests, steps to fill in, and a trace.
+
+An AI model can still work *around* the tools: drafting a set, proposing answers, writing the code. What it writes then goes through the same fixed rules as anyone else's. A feature that would put a model's judgment, or a fuzzy match, inside the tools doesn't fit, however useful it is; it belongs in a separate tool that writes `.tenet` files.
+
 ## What's here
 
 | Folder | Tool | What it does |
