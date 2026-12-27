@@ -584,3 +584,97 @@ Input rules:
         self.assertEqual(result.questions, [])
         self.assertIn("not (a and b) | source: site safety officer | why: one switch",
                       reconcile.render_notation(result.model))
+
+
+THREE = """Tenet: 0.4
+System: Robot
+
+States: Moving, Stopped, Docking
+Events: Gate opens, Battery low, Alarm rings
+Inputs: gate, battery, alarm
+
+Guards:
+  Gate opens: gate
+  Battery low: battery
+  Alarm rings: alarm
+PRIORITIES
+State table:
+  Moving | Gate opens | Stopped |
+  Moving | Battery low | Docking |
+  Moving | Alarm rings | Same |
+  Stopped | Gate opens | Same |
+  Stopped | Battery low | Same |
+  Stopped | Alarm rings | Same |
+  Docking | Gate opens | Same |
+  Docking | Battery low | Same |
+  Docking | Alarm rings | Same |
+"""
+GATE_BATTERY = "guard-overlap:Moving|Gate opens+Battery low"
+GATE_ALARM = "guard-overlap:Moving|Gate opens+Alarm rings"
+BATTERY_ALARM = "guard-overlap:Moving|Battery low+Alarm rings"
+
+
+class AnswersKeepThePriorityLine(unittest.TestCase):
+
+    def order(self, line, answers):
+        text = THREE.replace("PRIORITIES", f"\nPriorities:\n  Moving: {line}\n" if line else "")
+        result = run(text, answers=answers)
+        return result, " > ".join(result.model.priorities.get("Moving", ([], 0))[0])
+
+    def test_an_answer_never_reverses_the_line(self):
+        # In 0.4 this came out as Battery low > Gate opens > Alarm rings.
+        result, order = self.order("Gate opens > Battery low", {GATE_ALARM: "Gate opens wins",
+                                                                 BATTERY_ALARM: "Battery low wins"})
+        self.assertEqual(order, "Gate opens > Battery low > Alarm rings")
+        self.assertEqual((result.unused, result.waiting), ([], []))
+
+    def test_every_answer_counts(self):
+        _, order = self.order("Gate opens > Battery low", {BATTERY_ALARM: "Alarm rings wins",
+                                                            GATE_ALARM: "Alarm rings wins"})
+        self.assertEqual(order, "Alarm rings > Gate opens > Battery low")
+
+    def test_an_answer_waits_when_it_would_decide_another_question(self):
+        # In 0.4 this put Gate opens before Alarm rings, which nobody had said.
+        result, order = self.order("Gate opens > Battery low", {BATTERY_ALARM: "Alarm rings wins"})
+        self.assertEqual(order, "Gate opens > Battery low")
+        self.assertIn(GATE_ALARM, keys(result))
+        self.assertNotIn(BATTERY_ALARM, keys(result))
+        self.assertIn("answer the open ones first", result.waiting[0])
+        self.assertIn("Answers not applied yet:", reconcile.render_report(result))
+
+    def test_what_follows_from_the_line_needs_no_answer(self):
+        # Alarm rings beats Gate opens, which beats Battery low.
+        result, order = self.order("Gate opens > Battery low", {GATE_ALARM: "Alarm rings wins"})
+        self.assertEqual(order, "Alarm rings > Gate opens > Battery low")
+        self.assertNotIn(BATTERY_ALARM, keys(result))
+
+    def test_answers_that_go_round_in_a_circle_stay_open(self):
+        result, order = self.order("", {GATE_BATTERY: "Gate opens wins", BATTERY_ALARM: "Battery low wins",
+                                        GATE_ALARM: "Alarm rings wins"})
+        self.assertEqual(order, "")
+        self.assertIn(GATE_BATTERY, keys(result))
+        self.assertIn("go round in a circle", result.waiting[0])
+
+    def test_random_lines_and_answers(self):
+        import itertools
+        import random
+        rnd = random.Random(3)
+        events = "ABCDE"
+        for _ in range(2000):
+            line = rnd.sample(events, rnd.choice([0, 2, 3, 4]))
+            free = [p for p in itertools.combinations(events, 2) if not set(p) <= set(line)]
+            clashes = {frozenset(p) for p in free if rnd.random() < 0.7}
+            wins = [tuple(rnd.sample(sorted(c), 2)) for c in clashes if rnd.random() < 0.6]
+            new, circular = reconcile._order_events(line, wins, clashes)
+            self.assertEqual([e for e in new if e in line], line)
+            at = {e: i for i, e in enumerate(new)}
+            known = {(a, b) for i, a in enumerate(line) for b in line[i + 1:]} | set(wins)
+            for _ in events:
+                known |= {(a, d) for a, b in known for c, d in known if b == c}
+            for a, b in wins:
+                if a in at and b in at:
+                    self.assertLess(at[a], at[b])
+            for pair in clashes:
+                if pair <= set(new):
+                    a, b = sorted(pair, key=at.get)
+                    self.assertIn((a, b), known)
