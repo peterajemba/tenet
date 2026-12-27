@@ -4,7 +4,7 @@ Usage, from the repository root:
 
     python reconciler/reconcile.py FILE.tenet [FILE.tenet ...]
         [--answers ANSWERS.txt] [--ask] [--out MERGED.tenet]
-        [--questions BUILDER_QUESTIONS.txt ...]
+        [--questions BUILDER_QUESTIONS.txt ...] [--glossary GLOSSARY.txt]
         [--render report|questions|notation|text|diagram|scores]
 
 The reconciler:
@@ -34,8 +34,17 @@ decisions it had to make in a questions file, in the same "KEY = answer" form,
 with an optional indented "why:" line under an entry. With --questions, the
 reconciler shows each one beside the question it answers, flags builder answers
 that differ from the owner's, and lists decisions the set doesn't ask about
-(keys that start "ask:"). It never applies a builder's answer: the owner does. The reconciler can tell you that a set is
-well formed and where it needs the owner. It can't tell you that it is right.
+(keys that start "ask:"). It never applies a builder's answer: the owner does.
+
+Two teams often name one thing two ways. With --glossary, the reconciler reads
+a file of "canonical: alias1, alias2" lines and compares requirements as if
+every alias were its canonical phrase, so "WHEN the door opens" and "WHEN the
+Gate is opened" can meet in one overlap question. The words are looked up, never
+guessed, and nothing is rewritten: questions and merged sets keep each
+requirement's own wording.
+
+The reconciler can tell you that a set is well formed and where it needs the
+owner. It can't tell you that it is right.
 """
 import os
 import re
@@ -248,6 +257,75 @@ def render_builder_notes(notes):
     return out
 
 
+# ---------------------------------------------------------------- glossary of aliases
+
+ARTICLE = re.compile(r"\b(the|a|an|every|each|all)\b\s*", re.IGNORECASE)
+
+
+def _norm_phrase(text):
+    """A phrase as the reconciler compares it: no articles, lower case, single spaces."""
+    return re.sub(r"\s+", " ", ARTICLE.sub("", text)).lower().strip()
+
+
+def parse_glossary(text, name="glossary"):
+    """Read 'canonical: alias1, alias2' lines into {alias: canonical}, both normalized.
+
+    Every canonical phrase maps to itself, so a longer canonical phrase is matched
+    before an alias inside it. Raises ValueError, naming the line, for a line that
+    can't be read and for a phrase that would stand for two things."""
+    aliases, lines = {}, {}
+    entries = []
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        canonical, colon, rest = line.partition(":")
+        canonical = _norm_phrase(canonical)
+        names = [_norm_phrase(a) for a in rest.split(",") if a.strip()]
+        if not colon or not canonical or not names or not all(names):
+            raise ValueError(f"{name}, line {number}: write 'canonical: alias1, alias2'.")
+        entries.append((number, canonical, names))
+    for number, canonical, _ in entries:
+        aliases[canonical] = canonical
+        lines.setdefault(canonical, number)
+    for number, canonical, names in entries:
+        for alias in names:
+            known = aliases.get(alias)
+            if known == canonical:
+                continue
+            if known == alias:
+                raise ValueError(f"{name}, line {number}: '{alias}' is given as an alias of "
+                                 f"'{canonical}', but line {lines[alias]} makes it a canonical "
+                                 "phrase of its own.")
+            if known is not None:
+                raise ValueError(f"{name}, line {number}: '{alias}' is given as an alias of "
+                                 f"'{canonical}', but line {lines[alias]} makes it an alias of "
+                                 f"'{known}'.")
+            aliases[alias] = canonical
+            lines[alias] = number
+    return aliases
+
+
+def read_glossary(path):
+    with open(path, encoding="utf-8") as f:
+        return parse_glossary(f.read(), os.path.basename(path))
+
+
+def _alias_pattern(aliases):
+    """One pattern for every phrase, longest first, or None when there are none."""
+    if not aliases:
+        return None
+    phrases = sorted(aliases, key=lambda p: (-len(p), p))
+    return re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(p) for p in phrases) + r")(?![\w-])")
+
+
+def _canonical(phrase, aliases):
+    """A normalized phrase with every alias replaced, in one pass, by its canonical
+    phrase. Used to compare, never to write."""
+    pattern = _alias_pattern(aliases)
+    return pattern.sub(lambda m: aliases[m.group(0)], phrase) if pattern else phrase
+
+
 # ---------------------------------------------------------------- merging
 
 def _norm(text):
@@ -438,23 +516,23 @@ def _duplicates(model, ask, changes):
 # ---------------------------------------------------------------- questions from the model
 
 CONDITION = re.compile(r"^(WHEN|WHILE|IF|WHERE)\s+(.*?),\s+(?:THEN\s+)?(.*)$")
-ARTICLE = re.compile(r"\b(the|a|an|every|each|all)\b\s*", re.IGNORECASE)
 
 
-def _condition(text):
+def _condition(text, aliases=None):
+    """(keyword, condition, response), normalized for comparison, or None."""
     m = CONDITION.match(re.sub(r"\s+", " ", text.strip()))
     if not m:
         return None
-    clause = ARTICLE.sub("", m.group(2)).lower().strip()
-    response = ARTICLE.sub("", m.group(3)).lower().strip().rstrip(".")
-    return m.group(1), clause, response
+    clause = _norm_phrase(m.group(2))
+    response = _norm_phrase(m.group(3)).rstrip(".")
+    return m.group(1), _canonical(clause, aliases), _canonical(response, aliases)
 
 
-def overlaps(model):
+def overlaps(model, aliases=None):
     """Pairs of requirements that answer the same trigger in different ways."""
     groups = {}
     for r in model.requirements:
-        c = _condition(r.get("Text"))
+        c = _condition(r.get("Text"), aliases)
         if c:
             groups.setdefault((c[0], c[1]), []).append((r, c[2]))
     pairs = []
@@ -466,13 +544,16 @@ def overlaps(model):
     return pairs
 
 
-def model_questions(model, findings):
+def model_questions(model, findings, aliases=None):
     qs = []
     reqs = {r.id: r for r in model.requirements}
 
-    for a, b in overlaps(model):
+    for a, b in overlaps(model, aliases):
+        # Say so when only the glossary file makes the two conditions the same.
+        by_alias = "" if _condition(a.get("Text"))[1] == _condition(b.get("Text"))[1] else \
+            "The glossary file says their triggers mean the same. "
         qs.append(Question(f"overlap:{a.id}+{b.id}", "overlap",
-                           f"{a.id} and {b.id} answer the same trigger differently. "
+                           f"{a.id} and {b.id} answer the same trigger differently. {by_alias}"
                            f"{a.id}: \"{a.get('Text')}\" {b.id}: \"{b.get('Text')}\" "
                            "Can both hold, or does one win?",
                            ["both hold", f"{a.id} wins", f"{b.id} wins"]))
@@ -749,13 +830,13 @@ def auto_fixes(model):
 
 # ---------------------------------------------------------------- the loop
 
-def reconcile(sets, answers):
+def reconcile(sets, answers, aliases=None):
     used = set()
     model, merge_questions, changes = merge(sets, answers, used)
     for _ in range(MAX_ROUNDS):
         changes += auto_fixes(model)
         findings = reqcheck.check(model)
-        questions = model_questions(model, findings)
+        questions = model_questions(model, findings, aliases)
         progressed = False
         for q in questions:
             written, answer = find_answer(answers, q)
@@ -769,7 +850,7 @@ def reconcile(sets, answers):
         if not progressed:
             break
     findings = reqcheck.check(model)
-    questions = merge_questions + [q for q in model_questions(model, findings)
+    questions = merge_questions + [q for q in model_questions(model, findings, aliases)
                                    if find_answer(answers, q)[0] not in used]
     unused = [k for k in answers if k not in used]
     return Result(model, questions, changes, used, unused, findings)
@@ -947,10 +1028,10 @@ def render_report(result, notes=()):
 
 # ---------------------------------------------------------------- command line
 
-def ask_loop(paths, answers_path, read=input, write=print):
+def ask_loop(paths, answers_path, read=input, write=print, aliases=None):
     """Ask each open question, save the answer, and go round again."""
     while True:
-        result = reconcile(load(paths), read_answers(answers_path))
+        result = reconcile(load(paths), read_answers(answers_path), aliases)
         asked = False
         for q in result.questions:
             write(q.as_text())
@@ -965,7 +1046,7 @@ def ask_loop(paths, answers_path, read=input, write=print):
 
 def main(argv):
     paths, answers_path, out_path, render, ask = [], None, None, "report", False
-    question_paths = []
+    question_paths, glossary_path = [], None
     i = 0
     while i < len(argv):
         arg = argv[i]
@@ -978,6 +1059,8 @@ def main(argv):
         elif arg == "--questions":
             question_paths.append(argv[i + 1])
             i += 2
+        elif arg == "--glossary":
+            glossary_path, i = argv[i + 1], i + 2
         elif arg == "--ask":
             ask, i = True, i + 1
         else:
@@ -986,13 +1069,20 @@ def main(argv):
     if not paths:
         print(__doc__.strip().splitlines()[2].strip())
         return 2
+    aliases = None
+    if glossary_path:
+        try:
+            aliases = read_glossary(glossary_path)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            return 2
     if ask:
         if not answers_path:
             print("--ask needs --answers FILE to save your answers in.")
             return 2
-        result = ask_loop(paths, answers_path)
+        result = ask_loop(paths, answers_path, aliases=aliases)
     else:
-        result = reconcile(load(paths), read_answers(answers_path))
+        result = reconcile(load(paths), read_answers(answers_path), aliases)
     notes = []
     for qpath in question_paths:
         notes += read_questions(qpath)

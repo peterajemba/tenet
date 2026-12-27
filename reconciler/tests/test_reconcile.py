@@ -5,6 +5,7 @@ Run from the repository root:
     python -m unittest discover -s reconciler/tests -v
 """
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -431,3 +432,101 @@ class BuilderQuestions(unittest.TestCase):
         self.assertIn("Decisions the set doesn't ask about:", text)
         self.assertIn("Builder answers that match the owner's: 2", text)
 
+
+
+class GlossaryOfAliases(unittest.TestCase):
+
+    GATE = req("WHEN the Gate is opened, the Robot shall Stop.", "R1")
+    DOOR = req("WHEN the Zone door opens, the Robot shall finish the move.", "R2")
+    FILE = "# one line per phrase\n\nthe Gate is opened: the Zone door opens, gate opens\n"
+
+    def overlap_questions(self, *texts, glossary=None):
+        aliases = reconcile.parse_glossary(glossary) if glossary else None
+        sets = [(f"set{n}.tenet", reqcheck.parse(HEADER + t)) for n, t in enumerate(texts, start=1)]
+        result = reconcile.reconcile(sets, {}, aliases)
+        return result, [q for q in result.questions if q.kind == "overlap"]
+
+    def test_aliased_conditions_meet_in_one_question(self):
+        _, asked = self.overlap_questions(self.GATE, self.DOOR, glossary=self.FILE)
+        self.assertEqual([q.key for q in asked], ["overlap:R1+R2"])
+        self.assertIn("The glossary file says their triggers mean the same.", asked[0].prompt)
+
+    def test_without_an_alias_they_stay_separate(self):
+        self.assertEqual(self.overlap_questions(self.GATE, self.DOOR)[1], [])
+        other = "the Gate is opened: the hatch opens\n"
+        self.assertEqual(self.overlap_questions(self.GATE, self.DOOR, glossary=other)[1], [])
+
+    def test_same_wording_needs_no_note_about_the_glossary(self):
+        again = req("WHEN the Gate is opened, the Robot shall finish the move.", "R2")
+        _, asked = self.overlap_questions(self.GATE, again, glossary=self.FILE)
+        self.assertNotIn("glossary file", asked[0].prompt)
+
+    def test_aliased_responses_are_the_same_response(self):
+        halt = req("WHEN the Zone door opens, the Robot shall halt.", "R2")
+        self.assertEqual(len(self.overlap_questions(self.GATE, halt, glossary=self.FILE)[1]), 1)
+        both = self.FILE + "Stop: halt\n"
+        self.assertEqual(self.overlap_questions(self.GATE, halt, glossary=both)[1], [])
+
+    def test_wording_is_kept_everywhere(self):
+        result, asked = self.overlap_questions(self.GATE, self.DOOR, glossary=self.FILE)
+        for text in ("WHEN the Gate is opened, the Robot shall Stop.",
+                     "WHEN the Zone door opens, the Robot shall finish the move."):
+            self.assertIn(text, asked[0].prompt)
+            self.assertIn(text, reconcile.render_notation(result.model))
+
+    def test_longest_phrase_is_replaced_once(self):
+        aliases = reconcile.parse_glossary("main gate: gate\nshut: main gate closed\n")
+        self.assertEqual(reconcile._canonical("gate opens", aliases), "main gate opens")
+        self.assertEqual(reconcile._canonical("main gate opens", aliases), "main gate opens")
+        self.assertEqual(reconcile._canonical("main gate closed", aliases), "shut")
+        self.assertEqual(reconcile._canonical("gateway opens, sub-gate opens", aliases),
+                         "gateway opens, sub-gate opens")
+
+    def test_two_lines_may_add_to_one_phrase(self):
+        aliases = reconcile.parse_glossary("Gate: door\nthe gate: hatch, door, gate\n")
+        self.assertEqual(aliases, {"gate": "gate", "door": "gate", "hatch": "gate"})
+
+    def test_conflicts_name_the_line(self):
+        cases = (("Gate: door\n\nLid: hatch, the Door\n", "line 3: 'door'", "line 1"),
+                 ("Gate: door\nLid: gate\n", "line 2: 'gate'", "line 1"),
+                 ("Gate: lid\nLid: hatch\n", "line 1: 'lid'", "line 2"))
+        for text, where, other in cases:
+            with self.assertRaises(ValueError) as caught:
+                reconcile.parse_glossary(text)
+            self.assertIn(where, str(caught.exception))
+            self.assertIn(other, str(caught.exception))
+
+    def test_unreadable_lines_name_the_line(self):
+        for text in ("Gate door\n", "Gate:\n", ": door\n", "Gate: the, door\n"):
+            with self.assertRaises(ValueError) as caught:
+                reconcile.parse_glossary("# aliases\n" + text)
+            self.assertIn("line 2", str(caught.exception))
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name, text in (("a.tenet", HEADER + self.GATE), ("b.tenet", HEADER + self.DOOR),
+                               ("good.txt", self.FILE), ("bad.txt", "Gate: door\nLid: door\n")):
+                paths.append(os.path.join(tmp, name))
+                with open(paths[-1], "w", encoding="utf-8") as f:
+                    f.write(text)
+            tool = [sys.executable, os.path.join(RECONCILER, "reconcile.py"), *paths[:2],
+                    "--render", "questions", "--glossary"]
+            good = subprocess.run([*tool, paths[2]], capture_output=True, text=True)
+            self.assertEqual(good.returncode, 0, good.stderr)
+            self.assertIn("[overlap:R1+R2]", good.stdout)
+            bad = subprocess.run([*tool, paths[3]], capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("bad.txt, line 2", bad.stderr)
+
+    def test_ask_loop_uses_the_aliases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name, text in (("a.tenet", HEADER + self.GATE), ("b.tenet", HEADER + self.DOOR)):
+                paths.append(os.path.join(tmp, name))
+                with open(paths[-1], "w", encoding="utf-8") as f:
+                    f.write(text)
+            shown = []
+            reconcile.ask_loop(paths, os.path.join(tmp, "answers.txt"), read=lambda _: "",
+                               write=shown.append, aliases=reconcile.parse_glossary(self.FILE))
+            self.assertTrue(any("[overlap:R1+R2]" in s for s in shown))
