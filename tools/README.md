@@ -24,7 +24,7 @@ settle, hide or silence something for the owner:
 | Removes a requirement, lowers its Risk, or adds `Table: none` | Each makes a finding go away without fixing it |
 | Changes a file that `--protect` names | For a copy of the checker, or the build file that runs it |
 
-```
+```bash
 python tools/owner_check.py main HEAD
 python tools/owner_check.py --staged
 ```

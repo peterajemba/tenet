@@ -18,8 +18,10 @@ script: type it wherever this page says `python reconciler/reconcile.py`.
 
 Two invented workshops wrote notes about the same warehouse robot.
 
-```
-python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet
+```bash
+python reconciler/reconcile.py \
+  reconciler/examples/safety_workshop.tenet \
+  reconciler/examples/product_workshop.tenet
 ```
 
 That gives 10 questions. Among them: the two notes define "Robot" two ways,
@@ -29,8 +31,12 @@ under the same condition.
 
 Now fold in the invented owner's answers:
 
-```
-python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --out merged.tenet
+```bash
+python reconciler/reconcile.py \
+  reconciler/examples/safety_workshop.tenet \
+  reconciler/examples/product_workshop.tenet \
+  --answers reconciler/examples/answers.txt \
+  --out merged.tenet
 ```
 
 No questions are left, the scores are 100, and `merged.tenet` passes the
@@ -38,7 +44,7 @@ notation checker with no findings.
 
 ## Answer questions as you go
 
-```
+```bash
 python reconciler/reconcile.py A.tenet B.tenet --answers my_answers.txt --ask
 ```
 
@@ -74,8 +80,12 @@ questions it asks, and write the chosen option's text, not its number. For a
 decision the reconciler doesn't ask about, start the key with `ask:` and name
 the requirement or the `STATE|EVENT` cell it concerns.
 
-```
-python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --questions reconciler/examples/builder_questions.txt
+```bash
+python reconciler/reconcile.py \
+  reconciler/examples/safety_workshop.tenet \
+  reconciler/examples/product_workshop.tenet \
+  --answers reconciler/examples/answers.txt \
+  --questions reconciler/examples/builder_questions.txt
 ```
 
 The report then lists, under "From builders", the open questions a builder
@@ -98,7 +108,7 @@ the Gate is opened: the Zone door opens, the Gate opens
 Stop: halt
 ```
 
-```
+```bash
 python reconciler/reconcile.py A.tenet B.tenet --glossary glossary.txt
 ```
 
@@ -186,6 +196,6 @@ All three measure form, not truth.
 
 ## Tests
 
-```
+```bash
 python -m unittest discover -s reconciler/tests -v
 ```

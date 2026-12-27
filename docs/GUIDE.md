@@ -42,7 +42,7 @@ Pattern: Event
 Risk: Medium
 ```
 
-```
+```bash
 tenet req check draft.tenet
 ```
 
@@ -89,7 +89,7 @@ Verify: Test: enter a correct Code; the Lock unlocks within 1 second.
 
 `docs/examples/first_set.tenet` holds three requirements at three risk levels:
 
-```
+```bash
 tenet req check docs/examples/first_set.tenet
 ```
 
@@ -107,16 +107,23 @@ When two groups write requirements for the same system, the reconciler merges
 their sets, turns clashes and gaps into questions, and folds your answers back
 in:
 
-```
-tenet reconcile reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --render questions
-tenet reconcile reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --out merged.tenet
+```bash
+tenet reconcile \
+  reconciler/examples/safety_workshop.tenet \
+  reconciler/examples/product_workshop.tenet \
+  --render questions
+tenet reconcile \
+  reconciler/examples/safety_workshop.tenet \
+  reconciler/examples/product_workshop.tenet \
+  --answers reconciler/examples/answers.txt \
+  --out merged.tenet
 ```
 
 It can also render a set as plain text or as a state diagram.
 
 ## 5. Turn requirements into tests
 
-```
+```bash
 tenet compile docs/examples/first_set.tenet --out build
 ```
 
