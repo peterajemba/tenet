@@ -92,6 +92,7 @@ class Result:
     used: set
     unused: list
     findings: list
+    waiting: list = field(default_factory=list)   # answers read but not applied, and why
 
 
 # ---------------------------------------------------------------- answers file
@@ -692,21 +693,6 @@ def apply_answer(model, q, answer):
             return f"{a_id} and {b_id} both hold"
         return None
 
-    if kind == "guard-overlap":
-        state, pair = q.key.split(":", 1)[1].split("|", 1)
-        a_ev, b_ev = pair.split("+", 1)
-        choice = _choice(a, q.options)
-        if not choice:
-            return None
-        winner, loser = (a_ev, b_ev) if choice.startswith(a_ev + " ") else (b_ev, a_ev)
-        order, line = model.priorities.get(state, ([], 0))
-        order = [e for e in order if e != winner]
-        at = order.index(loser) if loser in order else len(order)
-        order.insert(at, winner)
-        if loser not in order:
-            order.append(loser)
-        model.priorities[state] = (order, line)
-        return f"Priorities: in {state}, {' > '.join(order)}"
     if kind == "guard":
         event = q.key.split(":", 1)[1]
         model.guards[event] = (a, 0)
@@ -846,6 +832,83 @@ def auto_fixes(model):
     return changes
 
 
+# ---------------------------------------------------------------- priorities
+
+def _state_pairs(questions, answers):
+    """The guard-overlap questions of each state: {state: [(question, key the answer was
+    written under or None, winner or None, loser or None)]}."""
+    states = {}
+    for q in questions:
+        if q.kind != "guard-overlap":
+            continue
+        state, pair = q.key.split(":", 1)[1].split("|", 1)
+        a, b = pair.split("+", 1)
+        written, answer = find_answer(answers, q)
+        choice = _choice(answer, q.options) if written is not None else None
+        winner, loser = (None, None) if not choice else (a, b) if choice == q.options[0] else (b, a)
+        states.setdefault(state, []).append((q, written, winner, loser))
+    return states
+
+
+def _order_events(order, wins, clashes):
+    """Add the events of `wins`, (winner, loser) pairs, to a state's priority line.
+
+    The line orders every event it names, so placing one event can decide a pair nobody
+    was asked about. An event is placed only when each clash it has with an event already
+    in the line follows from the line and the answers. No pair already in the line ever
+    changes places. Returns (the new line, the events whose answers contradict each
+    other or the line)."""
+    beats = {(a, b) for i, a in enumerate(order) for b in order[i + 1:]} | set(wins)
+    while True:
+        more = {(a, d) for a, b in beats for c, d in beats if b == c} - beats
+        if not more:
+            break
+        beats |= more
+    waiting = [e for e in dict.fromkeys(e for pair in wins for e in pair) if e not in order]
+    circular = {e for e in waiting if (e, e) in beats}
+    placed, progress = list(order), True
+    while progress:
+        progress = False
+        for e in waiting:
+            if e in placed or e in circular or any(
+                    frozenset((e, p)) in clashes and (e, p) not in beats and (p, e) not in beats
+                    for p in placed):
+                continue
+            beaten = [i for i, p in enumerate(placed) if (e, p) in beats]
+            placed.insert(min(beaten) if beaten else len(placed), e)
+            progress = True
+    in_line = [e for e in placed if e in order or any(
+        e in pair and pair[0] in placed and pair[1] in placed for pair in wins)]
+    return in_line, circular
+
+
+def settle_priorities(model, questions, answers, used, changes):
+    """Apply every answered guard-overlap question, one state at a time. Returns whether a
+    priority line changed, and a line for each answer that can't be applied yet."""
+    changed, waiting = False, []
+    for state, asked in _state_pairs(questions, answers).items():
+        wins = [(w, l) for _, _, w, l in asked if w]
+        order, line = model.priorities.get(state, ([], 0))
+        clashes = {frozenset(q.key.split("|", 1)[1].split("+", 1)) for q, _, _, _ in asked}
+        new, circular = _order_events(order, wins, clashes)
+        if new != order:
+            model.priorities[state] = (new, line)
+            changes.append(f"Priorities: in {state}, {' > '.join(new)}")
+            changed = True
+        for q, written, winner, loser in asked:
+            if not winner:
+                continue
+            if winner in circular or loser in circular:
+                waiting.append(f"{written}: the answers for {state} go round in a circle, or against "
+                               "its priority line, so they can't all hold")
+                continue
+            used.add(written)
+            if winner not in new or loser not in new:
+                waiting.append(f"{written}: a priority line would also decide a clash in {state} "
+                               "that nobody has answered; answer the open ones first")
+    return changed, waiting
+
+
 # ---------------------------------------------------------------- the loop
 
 def reconcile(sets, answers, aliases=None):
@@ -855,10 +918,10 @@ def reconcile(sets, answers, aliases=None):
         changes += auto_fixes(model)
         findings = reqcheck.check(model)
         questions = model_questions(model, findings, aliases)
-        progressed = False
-        for q in questions:
+        progressed, _ = settle_priorities(model, questions, answers, used, changes)
+        for q in questions if not progressed else ():
             written, answer = find_answer(answers, q)
-            if written is not None and written not in used:
+            if written is not None and written not in used and q.kind != "guard-overlap":
                 change = apply_answer(model, q, answer)
                 used.add(written)
                 if change:
@@ -868,10 +931,12 @@ def reconcile(sets, answers, aliases=None):
         if not progressed:
             break
     findings = reqcheck.check(model)
-    questions = merge_questions + [q for q in model_questions(model, findings, aliases)
-                                   if find_answer(answers, q)[0] not in used]
-    unused = [k for k in answers if k not in used]
-    return Result(model, questions, changes, used, unused, findings)
+    questions = model_questions(model, findings, aliases)
+    _, waiting = settle_priorities(model, questions, answers, used, changes)
+    questions = merge_questions + [q for q in questions if find_answer(answers, q)[0] not in used]
+    held = {w.split(": ", 1)[0] for w in waiting}
+    unused = [k for k in answers if k not in used and k not in held]
+    return Result(model, questions, changes, used, unused, findings, waiting)
 
 
 def load(paths):
@@ -1037,6 +1102,8 @@ def render_report(result, notes=()):
     if result.questions:
         out += ["", "Open questions (answer as 'KEY = answer'):", ""]
         out += [q.as_text() for q in result.questions]
+    if result.waiting:
+        out += ["", "Answers not applied yet:"] + [f"  - {w}" for w in result.waiting]
     if result.unused:
         out += ["", "Answers not used (the question no longer arises):"]
         out += [f"  - {k}" for k in result.unused]

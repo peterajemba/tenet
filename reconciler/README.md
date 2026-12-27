@@ -160,7 +160,7 @@ table to show it, so 0 bits alone doesn't mean that a set is settled.
 | `cell:STATE|EVENT` | An empty state table cell |
 | `way-out:STATE` | No event leads out of a state |
 | `open:...` | A value in square brackets |
-| `guard-overlap:STATE|A+B` | Two events can happen on one step in STATE and lead to different next states (0.2). The answer `A wins` adds `A > B` to that state's Priorities |
+| `guard-overlap:STATE|A+B` | Two events can happen on one step in STATE and lead to different next states (0.2). The answer `A wins` puts A before B on that state's Priorities line. It never reverses the line, and if the line would then also decide a clash nobody has answered, the answer waits and the report says so |
 | `guard:EVENT` | A set has guards, but EVENT has none (0.2). The answer is the guard |
 | `guard-clash:EVENT` | Two sets give EVENT different guards (0.2) |
 | `priority-clash:STATE` | Two sets give STATE different priority orders (0.2) |
