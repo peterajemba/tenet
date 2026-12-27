@@ -10,6 +10,14 @@ Tenet Spec is an open requirements language and a deterministic toolchain for wr
 
 Each tenet states one exact behavior (when this condition holds, the system gives this response) and says how to verify that the built system does so. The tools check a set of tenets against [23 fixed rules](#the-23-rules), reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
 
+**What you get, even if you never compile a test:**
+
+- **One source of truth.** Several teams' notes become one settled set. Each decision is a line in an answers file, with who won, so nobody has to dig it out of a chat or the code.
+- **The same answer every time.** Fixed rules find the gaps and the clashes, so a finding can block a build, and two people who run the tools see the same thing. An AI model asked to review the same notes can give a different list each time.
+- **Questions before code.** What the notes leave open comes back as a question for the owner, not as a guess inside the code.
+
+The settled set is often all that a coding agent, or a person, needs to write code, tests or documents. The compiler is there for when you also want tests and a trace that come from the set by fixed rules and not from a model's reading of it.
+
 > **Status:** early public release, version 0.4. The syntax and rules are open for feedback.
 
 ## What a Tenet workflow catches
@@ -40,7 +48,9 @@ Text: WHEN the Gate is opened, the Robot shall finish the current Shelf move.
   3. R4 wins
 ```
 
-The answer goes in a plain answers file (`overlap:R12+R4 = R12 wins`), which becomes the record of the decision. On this example the reconciler raises 10 such questions. Once they're answered, `reqcompile.py` turns the settled set into acceptance tests, a Given/When/Then feature file, and a trace table:
+The answer goes in a plain answers file (`overlap:R12+R4 = R12 wins`), which becomes the record of the decision. On this example the reconciler raises 10 such questions. Once they're answered, `merged.tenet` holds what both teams agreed to, and that set is the main result: hand it to whoever builds.
+
+If you also want tests that follow from the set by fixed rules, `reqcompile.py` turns it into acceptance tests, a Given/When/Then feature file, and a trace table:
 
 ```gherkin
 @R12 @High
