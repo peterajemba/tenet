@@ -15,11 +15,15 @@ version.
 python notation/reqcheck.py notation/examples/robot.tenet
 python notation/reqcheck.py notation/examples/robot_flawed.tenet
 python notation/reqcheck.py FILE.tenet --json
+python notation/reqcheck.py FILE.tenet --require-exact
 ```
 
 Each finding is one line: file, line number, rule, severity, requirement, and
 what to fix. The exit code is 1 if there is an error, otherwise 0, so it can
-run in a build.
+run in a build. With `--require-exact` it is also 1 when a state, a row or the
+input rules use more than 16 inputs, so that part of the check wasn't done on
+every step (`SPEC.md`, section 8, "The 16-input limit"). The checker always
+warns when that happens, with or without the option.
 
 ## What it checks
 

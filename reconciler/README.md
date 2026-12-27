@@ -127,6 +127,12 @@ header in a set, which says what a term means.
 | `diagram` | A Mermaid state diagram of the state table |
 | `scores` | The three scores and the count of open questions |
 
+## In a build
+
+The reconciler exits with code 0 whatever it reports. With `--require-exact`,
+it exits with code 1 when the merged set uses more than 16 inputs in a state, a
+row or the input rules, so part of the check wasn't done on every step.
+
 ## What it asks about
 
 | Key | When |

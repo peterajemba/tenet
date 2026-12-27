@@ -2,13 +2,15 @@
 
 Usage, from the repository root:
 
-    python notation/reqcheck.py FILE.tenet [--json | --ambiguity]
+    python notation/reqcheck.py FILE.tenet [--json | --ambiguity] [--require-exact]
 
 The notation and every rule below are described in the open spec,
 "Tenet: open spec, version 0.4". The rules are fixed: the
 checker uses no AI model, so the same file always gets the same findings.
 
-Exit code: 1 if there is at least one error, otherwise 0.
+Exit code: 1 if there is at least one error, otherwise 0. With --require-exact,
+also 1 when a state, a row or the input rules use more than 16 inputs, so that
+part of the check wasn't done on every step.
 
 The checker reads the file into a small model (RequirementSet, Requirement,
 TableRow). Later tools, such as a reconciler, can import parse() and build on
@@ -24,7 +26,7 @@ from dataclasses import dataclass, field
 
 NOTATION_VERSION = "0.4"
 READS_VERSIONS = ("0.1", "0.2", "0.3", "0.4")
-MAX_GUARD_INPUTS = 16   # inputs one pair of guards may use; 2**16 assignments at most
+MAX_GUARD_INPUTS = 16   # inputs tried together, in one state or one pair; 2**16 assignments at most
 
 PATTERNS = ("Always", "Event", "State", "Unwanted", "Optional", "Complex")
 KEYWORD_PATTERN = {"WHEN": "Event", "WHILE": "State", "IF": "Unwanted", "WHERE": "Optional"}
@@ -73,6 +75,11 @@ class Finding:
 
     def as_text(self, path):
         return f"{path}:{self.line}: {self.rule} {self.severity} {self.where}: {self.message}"
+
+
+class NotExact(Finding):
+    """A warning that part of the check wasn't done on every step, because it would
+    need more than MAX_GUARD_INPUTS inputs. --require-exact fails on these."""
 
 
 @dataclass
@@ -467,8 +474,12 @@ def _check_guards(rs, add):
             continue
         w = _witness(trees[row.event], trees[row.event], rules)
         if w == "too many":
-            continue
-        if w is not None:
+            count = len(_with_rules(guard_names(trees[row.event]), rules)[0])
+            add(NotExact("N18", "warning", row.line, f"{row.state} | {row.event}",
+                         f"not checked: the row says n/a, but the guard of '{row.event}' and the input "
+                         f"rules use {count} inputs, more than the {MAX_GUARD_INPUTS} the checker tries, "
+                         "so it can't tell whether the event can happen here."))
+        elif w is not None:
             shown = ", ".join(f"{k} {'true' if v else 'false'}" for k, v in w.items()) or "always"
             add(Finding("N18", "warning", row.line, f"{row.state} | {row.event}",
                         f"the row says n/a, but '{row.event}' can happen in {row.state}, for example "
@@ -513,7 +524,12 @@ def _check_input_rules(rs, add):
             continue
         trees.append(tree)
     names = set().union(*[guard_names(t) for t in trees]) if trees else set()
-    if trees and len(names) <= MAX_GUARD_INPUTS and _assignments(names, trees) == []:
+    if len(names) > MAX_GUARD_INPUTS:
+        add(NotExact("N21", "warning", rs.header_lines.get("Input rules", 1), "Input rules",
+                     f"not checked: the input rules use {len(names)} inputs, more than the "
+                     f"{MAX_GUARD_INPUTS} the checker tries, so it can't tell whether they can all "
+                     "hold at once."))
+    elif trees and _assignments(names, trees) == []:
         add(Finding("N21", "warning", rs.header_lines.get("Input rules", 1), "Input rules",
                     "the input rules can't all hold at once, so no step is possible. "
                     "Check each rule against the others."))
@@ -547,21 +563,28 @@ def _check_state_steps(rs, state, trees, add, rules=()):
     assignment of the inputs the state's guards use, and reports two rows only when both
     events hold, no holding event beats either, and they lead to different next states.
     A clash that a higher event always settles is not reported. Above MAX_GUARD_INPUTS
-    inputs in one state, it checks pairs as version 0.2 did."""
+    inputs in one state, it checks pairs as version 0.2 did, and says so."""
     rows = [r for r in rs.table if r.state == state and r.event in trees and r.next != "n/a"]
     definite = [r for r in rows if not BRACKET.fullmatch(r.next)]
     order = rs.priorities.get(state, ([], 0))[0]
     names = set().union(*[guard_names(trees[r.event]) for r in rows]) if rows else set()
-    steps = _assignments(names, rules)
-    if steps == "too many":
-        _check_state_pairs(state, definite, order, trees, add, rules)
-        return
-    found = {}
     pairs = [(a, b) for i, a in enumerate(definite) for b in definite[i + 1:]
              if _target(a) != _target(b) and not _beats(order, a.event, b.event)
              and not _beats(order, b.event, a.event)]
     if not pairs:
         return
+    steps = _assignments(names, rules)
+    if steps == "too many":
+        count = len(_with_rules(names, rules)[0])
+        add(NotExact("N17", "warning", rs.header_lines.get("State table", 1), state,
+                     f"not checked on every step: the guards in {state} use {count} inputs, more than "
+                     f"the {MAX_GUARD_INPUTS} the checker tries together, so it checked one pair of "
+                     "events at a time. A pair it couldn't check has its own warning, and a clash "
+                     "that a third event always settles may still be reported. Use fewer inputs in "
+                     f"{state}, or split the state."))
+        _check_state_pairs(state, definite, order, trees, add, rules)
+        return
+    found = {}
     for values in steps:
         hold = {r.event for r in rows if eval_guard(trees[r.event], values)}
         top = {e for e in hold if not any(_beats(order, o, e) for o in hold)}
@@ -576,7 +599,9 @@ def _check_state_steps(rs, state, trees, add, rules=()):
 
 
 def _check_state_pairs(state, definite, order, trees, add, rules=()):
-    """N17 as version 0.2 checks it: one pair of rows at a time, ignoring third events."""
+    """N17 as version 0.2 checks it: one pair of rows at a time, ignoring third events.
+    It finds every clash the exact check would, among the pairs whose own guards use at
+    most MAX_GUARD_INPUTS inputs, and it can add clashes that a third event settles."""
     for i, a in enumerate(definite):
         for b in definite[i + 1:]:
             if _target(a) == _target(b):
@@ -585,9 +610,9 @@ def _check_state_pairs(state, definite, order, trees, add, rules=()):
                 continue
             w = _witness(trees[a.event], trees[b.event], rules)
             if w == "too many":
-                add(Finding("N17", "warning", b.line, f"{state} | {a.event} + {b.event}",
-                            f"the two guards use more than {MAX_GUARD_INPUTS} inputs; "
-                            "overlap not checked."))
+                add(NotExact("N17", "warning", b.line, f"{state} | {a.event} + {b.event}",
+                             f"the two guards use more than {MAX_GUARD_INPUTS} inputs; "
+                             "overlap not checked."))
             elif w is not None:
                 add(_clash_finding(state, a, b, w))
 
@@ -942,10 +967,29 @@ def report(path, findings, rs=None):
     return "\n".join(lines)
 
 
+def gate(findings, require_exact=False):
+    """One line for each optional limit the set doesn't meet; an empty list when it meets all."""
+    failed = []
+    if require_exact:
+        gaps = [f for f in findings if isinstance(f, NotExact)]
+        if gaps:
+            shown = "; ".join(f"{f.rule} {f.where}" for f in gaps)
+            failed.append(f"Not exact: {len(gaps)} part{'s' if len(gaps) > 1 else ''} of the check "
+                          f"used more than {MAX_GUARD_INPUTS} inputs ({shown}).")
+    return failed
+
+
+USAGE = "python notation/reqcheck.py FILE.tenet [--json | --ambiguity] [--require-exact]"
+FLAGS = ("--json", "--ambiguity", "--require-exact")
+
+
 def main(argv):
     args = [a for a in argv if not a.startswith("--")]
-    if len(args) != 1:
-        print(__doc__.strip().splitlines()[2].strip())
+    unknown = [a for a in argv if a.startswith("--") and a not in FLAGS]
+    if len(args) != 1 or unknown:
+        if unknown:
+            print(f"Unknown option {unknown[0]}.", file=sys.stderr)
+        print(f"Usage: {USAGE}")
         return 2
     path = args[0]
     with open(path, encoding="utf-8") as f:
@@ -957,7 +1001,10 @@ def main(argv):
         print(json.dumps([f.__dict__ for f in findings], indent=2))
     else:
         print(report(path, findings, rs))
-    return 1 if any(f.severity == "error" for f in findings) else 0
+    failed = gate(findings, "--require-exact" in argv)
+    for line in failed:     # on stderr, so --json stays readable by a program
+        print(line, file=sys.stderr)
+    return 1 if failed or any(f.severity == "error" for f in findings) else 0
 
 
 if __name__ == "__main__":

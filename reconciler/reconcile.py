@@ -5,7 +5,7 @@ Usage, from the repository root:
     python reconciler/reconcile.py FILE.tenet [FILE.tenet ...]
         [--answers ANSWERS.txt] [--ask] [--out MERGED.tenet]
         [--questions BUILDER_QUESTIONS.txt ...] [--glossary GLOSSARY.txt]
-        [--render report|questions|notation|text|diagram|scores]
+        [--render report|questions|notation|text|diagram|scores] [--require-exact]
 
 The reconciler:
 
@@ -42,6 +42,10 @@ every alias were its canonical phrase, so "WHEN the door opens" and "WHEN the
 Gate is opened" can meet in one overlap question. The words are looked up, never
 guessed, and nothing is rewritten: questions and merged sets keep each
 requirement's own wording.
+
+Exit code: 0, whatever the report says. With --require-exact, 1 when the merged
+set has a state, a row or input rules with more than 16 inputs, so that part of
+the check wasn't done on every step.
 
 The reconciler can tell you that a set is well formed and where it needs the
 owner. It can't tell you that it is right.
@@ -1046,7 +1050,7 @@ def ask_loop(paths, answers_path, read=input, write=print, aliases=None):
 
 def main(argv):
     paths, answers_path, out_path, render, ask = [], None, None, "report", False
-    question_paths, glossary_path = [], None
+    question_paths, glossary_path, require_exact = [], None, False
     i = 0
     while i < len(argv):
         arg = argv[i]
@@ -1061,6 +1065,8 @@ def main(argv):
             i += 2
         elif arg == "--glossary":
             glossary_path, i = argv[i + 1], i + 2
+        elif arg == "--require-exact":
+            require_exact, i = True, i + 1
         elif arg == "--ask":
             ask, i = True, i + 1
         else:
@@ -1104,7 +1110,10 @@ def main(argv):
         print(f"Unknown render '{render}'. Use one of: {', '.join(renders)}.")
         return 2
     sys.stdout.write(renders[render]())
-    return 0
+    failed = reqcheck.gate(result.findings, require_exact)
+    for line in failed:     # on stderr, so a rendered set can still be piped
+        print(line, file=sys.stderr)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
