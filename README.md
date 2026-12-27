@@ -99,6 +99,8 @@ Requirements with no test: R12
 Strict check: FAILED
 ```
 
+`reqcheck.py --max-ambiguity BITS` and `--strict` do the same for a state table that still leaves behavior open.
+
 The compiled tests fail until someone writes their steps. That's the right start for acceptance tests. `compiler/examples/build/` shows a set with its steps written and every test passing.
 
 Each folder has its own README. New to Tenet? Start with [`docs/GUIDE.md`](docs/GUIDE.md).

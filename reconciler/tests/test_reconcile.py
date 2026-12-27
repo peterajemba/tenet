@@ -530,3 +530,39 @@ class GlossaryOfAliases(unittest.TestCase):
             reconcile.ask_loop(paths, os.path.join(tmp, "answers.txt"), read=lambda _: "",
                                write=shown.append, aliases=reconcile.parse_glossary(self.FILE))
             self.assertTrue(any("[overlap:R1+R2]" in s for s in shown))
+
+
+class LimitsForABuild(unittest.TestCase):
+
+    GUARD_EXAMPLES = os.path.join(os.path.dirname(RECONCILER), "notation", "examples")
+
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, os.path.join(RECONCILER, "reconcile.py"), *args],
+                              capture_output=True, text=True)
+
+    def test_exit_code_stays_zero_without_a_limit(self):
+        self.assertEqual(self.run_cli(*example_paths()).returncode, 0)
+
+    def test_open_bits_in_the_merged_set_fail_the_limit(self):
+        path = os.path.join(self.GUARD_EXAMPLES, "robot_guards.tenet")
+        self.assertEqual(self.run_cli(path, "--max-ambiguity", "2").returncode, 0)
+        result = self.run_cli(path, "--max-ambiguity", "1", "--render", "notation")
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue(result.stdout.startswith("Tenet: "))
+        self.assertIn("Too ambiguous: 2.00 bits left open", result.stderr)
+
+    def test_strict_fails_on_open_questions_too(self):
+        path = os.path.join(self.GUARD_EXAMPLES, "robot_guards.tenet")
+        result = self.run_cli(path, "--strict", "--max-ambiguity", "2")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Not settled: 2 open questions", result.stderr)
+        self.assertIn("Not well formed: the checker finds 2 errors", result.stderr)
+
+    def test_strict_passes_a_settled_set(self):
+        path = os.path.join(self.GUARD_EXAMPLES, "robot_guards_settled.tenet")
+        result = self.run_cli(path, "--strict")
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+    def test_a_bad_limit_is_refused(self):
+        self.assertEqual(self.run_cli(*example_paths(), "--max-ambiguity", "some").returncode, 2)
+        self.assertEqual(self.run_cli(*example_paths(), "--max-ambiguity").returncode, 2)

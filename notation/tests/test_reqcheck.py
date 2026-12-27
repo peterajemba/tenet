@@ -776,10 +776,75 @@ class InputLimit(unittest.TestCase):
     def test_require_exact_passes_within_the_limit(self):
         with open(os.path.join(NOTATION, "examples", "robot_guards_settled.tenet"), encoding="utf-8") as f:
             text = f.read()
-        self.assertEqual(reqcheck.gate(reqcheck.check_text(text), require_exact=True), [])
+        self.assertEqual(reqcheck.gate(reqcheck.parse(text), reqcheck.check_text(text),
+                                       require_exact=True), [])
 
     def test_unknown_option_is_refused(self):
         # A misspelt gate must not pass for one that ran.
         result = self.run_cli(GUARDED, "--require-exat")
         self.assertEqual(result.returncode, 2)
         self.assertIn("Unknown option --require-exat", result.stderr)
+
+
+# ---------------------------------------------------------------- limits for a build
+
+class AmbiguityLimit(unittest.TestCase):
+
+    # Settled but for 2 open bits, with no error: the two events agree wherever they meet.
+    OPEN = GUARDED.replace("Moving | Battery low | Docking |", "Moving | Battery low | [Docking?] |") \
+        .replace("Docking | Battery low | Same |", "Docking | Battery low | Stopped |") \
+        .replace("Stopped | Battery low | Same |", "Stopped | Battery low | Moving |") \
+        .replace("Battery low: battery_low\n", "Battery low: battery_low and not gate_open\n")
+
+    def run_cli(self, text, *flags):
+        return InputLimit.run_cli(self, text, *flags)
+
+    def test_without_a_limit_open_bits_never_fail(self):
+        result = self.run_cli(self.OPEN)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Ambiguity: 1.58 bits", result.stdout)
+        self.assertEqual(result.stderr, "")
+
+    def test_limit_fails_above_and_passes_at(self):
+        over = self.run_cli(self.OPEN, "--max-ambiguity", "1.5")
+        self.assertEqual(over.returncode, 1)
+        self.assertIn("Too ambiguous: 1.58 bits left open, and the limit is 1.5 (Moving 1.58).", over.stderr)
+        self.assertEqual(self.run_cli(self.OPEN, "--max-ambiguity", "1.58").returncode, 0)
+
+    def test_strict_is_zero_bits_unless_a_limit_is_given(self):
+        self.assertEqual(self.run_cli(self.OPEN, "--strict").returncode, 1)
+        self.assertEqual(self.run_cli(self.OPEN, "--strict", "--max-ambiguity", "2").returncode, 0)
+
+    def test_settled_set_passes_strict(self):
+        path = os.path.join(NOTATION, "examples", "robot_guards_settled.tenet")
+        result = subprocess.run([sys.executable, os.path.join(NOTATION, "reqcheck.py"), path, "--strict"],
+                                capture_output=True, text=True)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+    def test_a_table_with_no_score_fails_the_limit(self):
+        path = os.path.join(NOTATION, "examples", "robot.tenet")
+        result = subprocess.run([sys.executable, os.path.join(NOTATION, "reqcheck.py"), path,
+                                 "--max-ambiguity", "99"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("the score can't be given", result.stderr)
+        self.assertIn("the set has no guards", result.stderr)
+
+    def test_a_set_with_no_table_has_nothing_to_score(self):
+        rs = reqcheck.parse(HEADER + req(GOOD))
+        self.assertEqual(reqcheck.gate(rs, reqcheck.check(rs), True, 0), [])
+
+    def test_a_state_over_the_input_limit_fails_the_limit(self):
+        rs = reqcheck.parse(wide(17))
+        self.assertIn("more than 16 inputs", reqcheck.gate(rs, [], max_ambiguity=50)[0])
+
+    def test_json_stays_readable(self):
+        import json
+        result = self.run_cli(self.OPEN, "--json", "--strict")
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue(json.loads(result.stdout))
+
+    def test_a_bad_limit_is_refused(self):
+        for value in (["-1"], ["lots"], ["nan"], ["inf"], []):
+            result = self.run_cli(self.OPEN, "--max-ambiguity", *value)
+            self.assertEqual(result.returncode, 2, value)
+            self.assertIn("needs a number of bits", result.stderr)

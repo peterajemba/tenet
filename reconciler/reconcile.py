@@ -5,7 +5,8 @@ Usage, from the repository root:
     python reconciler/reconcile.py FILE.tenet [FILE.tenet ...]
         [--answers ANSWERS.txt] [--ask] [--out MERGED.tenet]
         [--questions BUILDER_QUESTIONS.txt ...] [--glossary GLOSSARY.txt]
-        [--render report|questions|notation|text|diagram|scores] [--require-exact]
+        [--render report|questions|notation|text|diagram|scores]
+        [--max-ambiguity BITS] [--require-exact] [--strict]
 
 The reconciler:
 
@@ -45,7 +46,10 @@ requirement's own wording.
 
 Exit code: 0, whatever the report says. With --require-exact, 1 when the merged
 set has a state, a row or input rules with more than 16 inputs, so that part of
-the check wasn't done on every step.
+the check wasn't done on every step. With --max-ambiguity BITS, 1 when the merged
+state table leaves more than BITS bits open, or the score can't be given. With
+--strict, 1 for either of these with a limit of 0 bits, and also when a question
+is still open or the checker finds an error in the merged set.
 
 The reconciler can tell you that a set is well formed and where it needs the
 owner. It can't tell you that it is right.
@@ -1050,7 +1054,8 @@ def ask_loop(paths, answers_path, read=input, write=print, aliases=None):
 
 def main(argv):
     paths, answers_path, out_path, render, ask = [], None, None, "report", False
-    question_paths, glossary_path, require_exact = [], None, False
+    question_paths, glossary_path = [], None
+    require_exact, strict, limit = False, False, None
     i = 0
     while i < len(argv):
         arg = argv[i]
@@ -1067,6 +1072,15 @@ def main(argv):
             glossary_path, i = argv[i + 1], i + 2
         elif arg == "--require-exact":
             require_exact, i = True, i + 1
+        elif arg == "--strict":
+            strict, i = True, i + 1
+        elif arg == "--max-ambiguity":
+            try:
+                limit = reqcheck.read_bits(argv[i + 1] if i + 1 < len(argv) else None)
+            except ValueError as e:
+                print(e, file=sys.stderr)
+                return 2
+            i += 2
         elif arg == "--ask":
             ask, i = True, i + 1
         else:
@@ -1110,7 +1124,17 @@ def main(argv):
         print(f"Unknown render '{render}'. Use one of: {', '.join(renders)}.")
         return 2
     sys.stdout.write(renders[render]())
-    failed = reqcheck.gate(result.findings, require_exact)
+    if strict and limit is None:
+        limit = 0
+    failed = reqcheck.gate(result.model, result.findings, strict or require_exact, limit)
+    if strict:
+        errors = sum(1 for f in result.findings if f.severity == "error")
+        if result.questions:
+            failed.append(f"Not settled: {len(result.questions)} open question"
+                          f"{'s' if len(result.questions) > 1 else ''}, listed by --render questions.")
+        if errors:
+            failed.append(f"Not well formed: the checker finds {errors} error"
+                          f"{'s' if errors > 1 else ''} in the merged set.")
     for line in failed:     # on stderr, so a rendered set can still be piped
         print(line, file=sys.stderr)
     return 1 if failed else 0
