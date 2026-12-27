@@ -5,6 +5,7 @@ when its rules change; the tools say which spec versions they read.
 
 ## Unreleased
 
+- `tenet agents` prints the instructions for coding agents, and `tenet help` tells agents to run it, so a project that uses Tenet doesn't need its own copy of `AGENTS.md`. The page now uses the `tenet` commands.
 - The quick start writes to `.tenet/` instead of `tmp_build/`, which only this repository ignored. `.tenet/` is the name kept for what Tenet makes; the tools still write only where `--out` says.
 - One command, `tenet`, for all the tools: `tenet req check`, `tenet reconcile`, `tenet compile`, `tenet trace check` and `tenet owner check`. `pip install .` installs it, as the package `tenet-spec`; in a copy of the repository, `python -m tenet` is the same with no install. `tenet trace check` is always strict. The scripts still run by themselves, with the same options and output. The reconciler and the compiler now print how to use them when they get no file.
 - Wording: the README, the spec and the guide now use one word for one thing. A *condition* is when a requirement applies (it was also called a trigger, or a behavior), a *response* is what the system does then, and a *behavior* is the two together. The tools *check* a specification; a test or an inspection *verifies* the built system. The reconciler's overlap question now says "give different responses under the same condition". No keyword, field or question key changed.
