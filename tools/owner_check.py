@@ -158,6 +158,8 @@ def file_changes(path, before, after, answers=ANSWER_FILES, protect=()):
     file's text, or None when it didn't, or doesn't, exist."""
     if _matches(path, protect):
         return ["changes a protected file"]
+    if ".tenet" in path.split("/")[:-1]:
+        return []       # the folder for what the tools make: copies, not decisions
     if _matches(path, answers):
         return answer_changes(before or "", after or "")
     # A new set is a draft for the owner to read. It has no earlier decision to change.

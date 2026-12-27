@@ -149,7 +149,7 @@ pip install git+https://github.com/peterajemba/tenet
 
 If you don't have Python, [python.org](https://www.python.org/downloads/) has installers, and most Linux distributions include it. There is no ready-made program or container image that runs without Python yet.
 
-To try the examples below, get a copy of the repository and run them from its root. There, `python -m tenet` works in place of `tenet` with no install. The commands write to a `tmp_build` folder, which git ignores, so your working tree stays clean. On Windows, put each command on one line.
+To try the examples below, get a copy of the repository and run them from its root. There, `python -m tenet` works in place of `tenet` with no install. The commands write to a folder named `.tenet`. On Windows, put each command on one line.
 
 ```bash
 # 1. Check a set against the 23 fixed rules
@@ -160,13 +160,13 @@ tenet reconcile \
   reconciler/examples/safety_workshop.tenet \
   reconciler/examples/product_workshop.tenet \
   --answers reconciler/examples/answers.txt \
-  --out tmp_build/merged.tenet
+  --out .tenet/merged.tenet
 
 # 3. Compile the settled set into acceptance tests and a trace table
-tenet compile tmp_build/merged.tenet --out tmp_build/build
+tenet compile .tenet/merged.tenet --out .tenet/build
 
 # 4. Trace requirements to tests; this fails if a requirement has no test
-tenet trace check tmp_build/merged.tenet tmp_build/build
+tenet trace check .tenet/merged.tenet .tenet/build
 ```
 
 When a requirement has no test, `tenet trace check` says so and exits with code 1, so CI can block the merge:
@@ -180,6 +180,17 @@ Strict check: FAILED
 `tenet req check` and `tenet reconcile` do the same with `--max-ambiguity BITS` or `--strict`, for a state table that still leaves behavior open.
 
 The compiled tests fail until someone writes their steps. That's the right start for acceptance tests. `compiler/examples/build/` shows a set with its steps written and every test passing.
+
+### The `.tenet/` folder
+
+`.tenet/` is for what Tenet makes, as `build/` or `bin/` is for other tools. A merged set, a compiled build or a report can go there, and all of it can be made again. The tools write only where `--out` says, so the name is a habit and not a rule, and whether git tracks the folder is your choice.
+
+Two things to know:
+
+- **Keep the steps you write somewhere else.** `tenet compile` writes a `steps_SET.py` file that you then fill in by hand. For real work, compile into a folder you keep, such as `--out tests/acceptance`.
+- **The folder's name ends like a set's.** `*.tenet` in a shell skips it, but `find . -name "*.tenet"` lists it too: add `-type f`.
+
+### All the commands
 
 | Command | Script it runs | Exits with code 1 when |
 | :--- | :--- | :--- |
