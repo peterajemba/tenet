@@ -566,3 +566,21 @@ class LimitsForABuild(unittest.TestCase):
     def test_a_bad_limit_is_refused(self):
         self.assertEqual(self.run_cli(*example_paths(), "--max-ambiguity", "some").returncode, 2)
         self.assertEqual(self.run_cli(*example_paths(), "--max-ambiguity").returncode, 2)
+
+
+class OpenValueInAnInputRule(unittest.TestCase):
+
+    RULES = """Tenet: 0.4
+System: Robot
+Inputs: a, b
+Input rules:
+  not (a and b) | source: [who: safety?] | why: one switch
+"""
+
+    def test_it_is_asked_and_settled(self):
+        # In 0.4, answering this question stopped the reconciler with an error.
+        self.assertEqual(keys(run(self.RULES)), ["open:input-rule:who: safety?"])
+        result = run(self.RULES, answers={"open:input-rule:who: safety?": "site safety officer"})
+        self.assertEqual(result.questions, [])
+        self.assertIn("not (a and b) | source: site safety officer | why: one switch",
+                      reconcile.render_notation(result.model))

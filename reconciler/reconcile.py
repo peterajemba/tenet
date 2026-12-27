@@ -634,6 +634,9 @@ def model_questions(model, findings, aliases=None):
                 fname = re.search(r"open value in (\w+):", f.message).group(1)
                 qs.append(Question(f"open:{r.id}:{fname}:{value}", "open",
                                    f"{r.id} {fname} has an open value: [{value}]. What is it?"))
+            elif f.where == "Input rules":
+                qs.append(Question(f"open:input-rule:{value}", "open",
+                                   f"An input rule has an open value: [{value}]. What is it?"))
             else:
                 qs.append(Question(f"open:table:{f.where}:{value}", "open",
                                    f"The state table cell {f.where} has an open value: [{value}]. "
@@ -798,6 +801,13 @@ def apply_answer(model, q, answer):
         else:
             model.table.append(TableRow(state, event, cells[0], refs, cells[2], 0))
         return f"State table: {state} | {event} goes to {cells[0]}"
+    if kind == "open" and parts[1] == "input-rule":
+        value = q.key.split(":", 2)[2]
+        for n, (text, line) in enumerate(model.input_rules):
+            if f"[{value}]" in text:
+                model.input_rules[n] = (text.replace(f"[{value}]", a, 1), line)
+                return f"Input rules: [{value}] is now {a}"
+        return None
     if kind == "open":
         value = q.key.split(":", 3)[3] if parts[1] != "table" else q.key.split(":", 3)[3]
         if parts[1] == "table":
