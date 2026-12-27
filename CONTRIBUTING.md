@@ -23,12 +23,14 @@ Rule numbers are never reused.
 ## Changing code
 
 - Python 3.10 or later, standard library only.
-- Add or update tests, and run all three suites before you send a change:
+- Add or update tests, and run all the suites before you send a change:
 
 ```
 python -m unittest discover -s notation/tests
 python -m unittest discover -s reconciler/tests
 python -m unittest discover -s compiler/tests
+python -m unittest discover -s tools/tests
+python -m unittest discover -s examples/tests
 ```
 
 - Example systems must be invented: no real company, product, person or data.

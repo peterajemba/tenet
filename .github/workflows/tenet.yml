@@ -17,7 +17,7 @@ jobs:
 
       - name: Check the example sets
         run: |
-          for f in notation/examples/robot.tenet notation/examples/robot_guards_settled.tenet docs/examples/first_set.tenet compiler/examples/gate_robot.tenet; do
+          for f in notation/examples/robot.tenet notation/examples/robot_guards_settled.tenet docs/examples/first_set.tenet compiler/examples/gate_robot.tenet examples/billing/billing.tenet; do
             python notation/reqcheck.py "$f"
           done
 
@@ -27,6 +27,7 @@ jobs:
           python -m unittest discover -s reconciler/tests
           python -m unittest discover -s compiler/tests
           python -m unittest discover -s tools/tests
+          python -m unittest discover -s examples/tests
 
       - name: Reconcile, compile and trace the example
         run: |

@@ -1,0 +1,107 @@
+# Invented subscription service: notes from the finance team.
+# Every system, person and number here is made up for teaching.
+
+Tenet: 0.4
+System: Billing service
+
+Glossary:
+  Subscription: one Customer's paid plan.
+  Customer: the person who pays for a Subscription.
+  Payment: one attempt to charge a Customer's card for a Subscription.
+  Past due: the state of a Subscription whose last Payment failed.
+  Suspended: the state of a Subscription that is kept, but can't be used.
+  Cancelled: the state of a Subscription that has ended.
+  Receipt: the email that confirms a Payment.
+
+States: Active, Past due, Suspended, Cancelled
+Events: Payment succeeds, Payment fails, Retries used up, Customer cancels, Customer resubscribes
+
+Inputs: payment_ok, payment_failed, retries_used, cancel_asked, resubscribe_asked
+
+Input rules:
+  not (payment_ok and payment_failed) | source: payment provider's message format | why: one message carries one result
+
+Guards:
+  Payment succeeds: payment_ok
+  Payment fails: payment_failed
+  Retries used up: payment_failed and retries_used
+  Customer cancels: cancel_asked
+  Customer resubscribes: resubscribe_asked
+
+Priorities:
+  Active: Customer cancels > Retries used up > Payment fails > Payment succeeds > Customer resubscribes
+  Past due: Retries used up > Payment fails > Payment succeeds > Customer resubscribes
+  Suspended: Customer cancels > Payment succeeds > Payment fails > Customer resubscribes
+
+State table:
+  Active | Payment succeeds | Same | R1
+  Active | Payment fails | Past due | R2
+  Active | Retries used up | Past due | R2 | a new charge starts a new count of retries
+  Active | Customer cancels | Cancelled | R5
+  Active | Customer resubscribes | Same |
+  Past due | Payment succeeds | Active | R1
+  Past due | Payment fails | Same | R3
+  Past due | Retries used up | Suspended | R4
+  Past due | Customer cancels | Cancelled | R5
+  Past due | Customer resubscribes | Same |
+  Suspended | Payment succeeds | Active | R1
+  Suspended | Payment fails | Same |
+  Suspended | Retries used up | Same |
+  Suspended | Customer cancels | Cancelled | R5
+  Suspended | Customer resubscribes | Same |
+  Cancelled | Payment succeeds | Same | R6
+  Cancelled | Payment fails | Same |
+  Cancelled | Retries used up | Same |
+  Cancelled | Customer cancels | Same |
+
+ID: R1
+Text: WHEN a Payment succeeds, the Billing service shall send the Customer a
+  Receipt within 5 minutes.
+Pattern: Event
+Source: finance lead
+Risk: Medium
+Verify: Test: make a Payment succeed; the Receipt arrives within 5 minutes.
+
+ID: R2
+Text: WHEN a Payment fails, the Billing service shall mark the Subscription
+  Past due.
+Pattern: Event
+Source: finance lead
+Why: Unpaid use has to show in the accounts from the first day.
+Risk: High
+Verify: Test: make a Payment fail on an Active Subscription; it is Past due.
+
+ID: R3
+Text: WHILE a Subscription is Past due, the Billing service shall retry the
+  Payment every [3] days.
+Pattern: State
+Source: finance lead
+Risk: Medium
+Verify: Test: leave a Subscription Past due for 10 days; count the Payments.
+
+ID: R4
+Text: WHEN the 4th retry fails, the Billing service shall mark the Subscription
+  Suspended.
+Pattern: Event
+Source: finance lead
+Why: Card networks can fine a seller that retries without end.
+Risk: High
+Verify: Test: make every retry fail; the Subscription is Suspended.
+
+ID: R5
+Text: WHEN the Customer cancels, the Billing service shall mark the
+  Subscription Cancelled and shall send a final Receipt.
+Pattern: Event
+Source: finance lead
+Why: A charge after a cancellation is a complaint and often a refund.
+Risk: High
+Verify: Test: cancel an Active Subscription; it is Cancelled and the final Receipt arrives.
+
+ID: R6
+Text: IF a Payment succeeds on a Cancelled Subscription, THEN the Billing
+  service shall refund it in full within 2 days.
+Pattern: Unwanted
+Source: finance lead
+Why: A Payment already on its way can land after the Customer cancels.
+Risk: High
+Verify: Test: cancel while a Payment is on its way; the refund is made within 2 days.

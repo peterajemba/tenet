@@ -1,0 +1,417 @@
+{
+  "base": "../billing/billing.tenet",
+  "glossary": "../billing/glossary.txt",
+  "bugs": [
+    {
+      "bug": "A header the notation doesn't have",
+      "expect": [
+        "N00 error"
+      ],
+      "edits": [
+        [
+          "States: Active",
+          "Owner: finance lead\nStates: Active"
+        ]
+      ]
+    },
+    {
+      "bug": "Two responses in one requirement",
+      "expect": [
+        "N01 error"
+      ],
+      "edits": [
+        [
+          "shall refund that Payment",
+          "shall stop access and shall refund that Payment"
+        ]
+      ]
+    },
+    {
+      "bug": "Text that names no system and no condition",
+      "expect": [
+        "N02 error"
+      ],
+      "edits": [
+        [
+          "Text: WHILE a Subscription is Past due, the",
+          "Text: Every Subscription that is late means the"
+        ],
+        [
+          "Pattern: State",
+          "Pattern: Always"
+        ]
+      ]
+    },
+    {
+      "bug": "IF with no THEN",
+      "expect": [
+        "N03 error"
+      ],
+      "edits": [
+        [
+          "THEN the Billing service shall refund",
+          "the Billing service shall refund"
+        ]
+      ]
+    },
+    {
+      "bug": "A Pattern that doesn't match the text",
+      "expect": [
+        "N04 warning"
+      ],
+      "edits": [
+        [
+          "Pattern: State",
+          "Pattern: Event"
+        ]
+      ]
+    },
+    {
+      "bug": "A word nobody can test",
+      "expect": [
+        "N05 warning"
+      ],
+      "edits": [
+        [
+          "a Receipt within 5 minutes",
+          "a Receipt promptly"
+        ]
+      ]
+    },
+    {
+      "bug": "A pronoun that could mean two things",
+      "expect": [
+        "N06 warning"
+      ],
+      "edits": [
+        [
+          "the Plan the Subscription had before",
+          "the Plan it had before"
+        ]
+      ]
+    },
+    {
+      "bug": "A term nobody defined",
+      "expect": [
+        "N07 error"
+      ],
+      "edits": [
+        [
+          "shall mark the Subscription Past due",
+          "shall start the Grace period"
+        ]
+      ]
+    },
+    {
+      "bug": "A number with no unit",
+      "expect": [
+        "N08 error"
+      ],
+      "edits": [
+        [
+          "in full within 2 days.\nPattern",
+          "in full within 2.\nPattern"
+        ]
+      ]
+    },
+    {
+      "bug": "A high-risk requirement with no reason",
+      "expect": [
+        "N09 error"
+      ],
+      "edits": [
+        [
+          "Why: Unpaid use has to show in the accounts from the first day.\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "bug": "One ID for two requirements",
+      "expect": [
+        "N10 error"
+      ],
+      "edits": [
+        [
+          "ID: R21",
+          "ID: R1"
+        ]
+      ]
+    },
+    {
+      "bug": "A high-risk requirement that the state table never uses",
+      "expect": [
+        "N11 error"
+      ],
+      "edits": [
+        [
+          "Suspended | R4",
+          "Suspended |"
+        ]
+      ]
+    },
+    {
+      "bug": "A next state that doesn't exist",
+      "expect": [
+        "N12 error"
+      ],
+      "edits": [
+        [
+          "Retries used up | Suspended",
+          "Retries used up | Paused"
+        ]
+      ]
+    },
+    {
+      "bug": "A state and event nobody thought about",
+      "expect": [
+        "N13 error"
+      ],
+      "edits": [
+        [
+          "  Cancelled | Customer cancels | Same |\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "bug": "A state with no way out",
+      "expect": [
+        "N14 error"
+      ],
+      "edits": [
+        [
+          "Cancelled | Customer resubscribes | Active",
+          "Cancelled | Customer resubscribes | Same"
+        ]
+      ]
+    },
+    {
+      "bug": "A value nobody has settled",
+      "expect": [
+        "N15 info"
+      ],
+      "edits": [
+        [
+          "every 3 days",
+          "every [3] days"
+        ]
+      ],
+      "why": "Listed as a question. It doesn't fail the check, but the compiled test fails until it is settled"
+    },
+    {
+      "bug": "A Terms field that names something undefined",
+      "expect": [
+        "N16 warning"
+      ],
+      "edits": [
+        [
+          "Verify: Test: make a Payment succeed",
+          "Terms: Receipt, Invoice\nVerify: Test: make a Payment succeed"
+        ]
+      ]
+    },
+    {
+      "bug": "The Customer cancels on the step a Payment lands, and nobody said which wins",
+      "expect": [
+        "N17 error"
+      ],
+      "edits": [
+        [
+          "  Past due: Customer cancels > Retries used up > Payment fails > Payment succeeds > Customer resubscribes\n",
+          "  Past due: Retries used up > Payment fails > Payment succeeds > Customer resubscribes\n"
+        ]
+      ]
+    },
+    {
+      "bug": "A row that says an event can't happen, when it can",
+      "expect": [
+        "N18 warning"
+      ],
+      "edits": [
+        [
+          "Active | Retries used up | Past due | R2",
+          "Active | Retries used up | n/a |"
+        ]
+      ]
+    },
+    {
+      "bug": "Two priority lines for one state",
+      "expect": [
+        "N19 warning"
+      ],
+      "edits": [
+        [
+          "  Past due: Customer",
+          "  Active: Payment succeeds > Customer cancels\n  Past due: Customer"
+        ]
+      ]
+    },
+    {
+      "bug": "A state table with no guards, so clashes can't be checked",
+      "expect": [
+        "N20 warning"
+      ],
+      "edits": [
+        [
+          "Guards:\n  Payment succeeds: payment_ok\n  Payment fails: payment_failed\n  Retries used up: payment_failed and retries_used\n  Customer cancels: cancel_asked\n  Customer resubscribes: resubscribe_asked\n\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "bug": "Input rules that rule out every step",
+      "expect": [
+        "N21 warning"
+      ],
+      "edits": [
+        [
+          "  not (payment_ok and payment_failed) |",
+          "  payment_ok and payment_failed | source: import job\n  not (payment_ok and payment_failed) |"
+        ]
+      ]
+    },
+    {
+      "bug": "An input rule that nobody vouches for",
+      "expect": [
+        "N22 warning"
+      ],
+      "edits": [
+        [
+          " | source: Account page lead",
+          ""
+        ]
+      ]
+    },
+    {
+      "bug": "Two teams, one condition, two responses",
+      "expect": [
+        "overlap:R2+R20"
+      ],
+      "edits": [
+        [
+          "ID: R21",
+          "ID: R20\nText: WHEN a Payment fails, the Billing service shall leave the Subscription Active for 7 days.\nPattern: Event\nSource: product manager\nRisk: Medium\nVerify: Test: the Subscription is still Active 6 days later.\n\nID: R21"
+        ]
+      ],
+      "tool": "reconcile"
+    },
+    {
+      "bug": "The same clash in two wordings, with the glossary file",
+      "expect": [
+        "overlap:R2+R20"
+      ],
+      "edits": [
+        [
+          "ID: R21",
+          "ID: R20\nText: WHEN a card is declined, the Billing service shall leave the Subscription Active for 7 days.\nPattern: Event\nSource: product manager\nRisk: Medium\nVerify: Test: the Subscription is still Active 6 days later.\n\nID: R21"
+        ]
+      ],
+      "tool": "reconcile",
+      "glossary": true
+    },
+    {
+      "bug": "A clash between guards that use more than 16 inputs",
+      "expect": [
+        "N17 warning"
+      ],
+      "edits": [
+        [
+          "Inputs: payment_ok",
+          "Inputs: extra_1, extra_2, extra_3, extra_4, extra_5, extra_6, extra_7, extra_8, extra_9, extra_10, extra_11, extra_12, extra_13, extra_14, extra_15, extra_16, payment_ok"
+        ],
+        [
+          "Customer cancels: cancel_asked",
+          "Customer cancels: cancel_asked and (extra_1 or extra_2 or extra_3 or extra_4 or extra_5 or extra_6 or extra_7 or extra_8 or extra_9 or extra_10 or extra_11 or extra_12 or extra_13 or extra_14 or extra_15 or extra_16)"
+        ],
+        [
+          "  Past due: Customer cancels > Retries used up > Payment fails > Payment succeeds > Customer resubscribes\n",
+          "  Past due: Retries used up > Payment fails > Payment succeeds > Customer resubscribes\n"
+        ]
+      ],
+      "why": "Not reported as a clash. The checker warns, naming each pair it couldn't check, and `--require-exact` fails"
+    },
+    {
+      "bug": "The same clash in two wordings, with no glossary file",
+      "expect": [],
+      "edits": [
+        [
+          "ID: R21",
+          "ID: R20\nText: WHEN a card is declined, the Billing service shall leave the Subscription Active for 7 days.\nPattern: Event\nSource: product manager\nRisk: Medium\nVerify: Test: the Subscription is still Active 6 days later.\n\nID: R21"
+        ]
+      ],
+      "why": "The tools compare words, not meanings. Name the two wordings in a glossary file",
+      "tool": "reconcile"
+    },
+    {
+      "bug": "A wrong number",
+      "expect": [],
+      "edits": [
+        [
+          "every 3 days",
+          "every 30 days"
+        ]
+      ],
+      "why": "30 days is as well formed as 3. The owner has to know"
+    },
+    {
+      "bug": "A wrong next state",
+      "expect": [],
+      "edits": [
+        [
+          "Suspended | Payment fails | Same",
+          "Suspended | Payment fails | Past due"
+        ]
+      ],
+      "why": "A failed Payment now lets a Suspended Customer back in. The table is complete and has no clash, so only a reader can object"
+    },
+    {
+      "bug": "A missing requirement",
+      "expect": [],
+      "edits": [
+        [
+          "ID: R21\nText: The Account page shall load within 2 seconds and show the date of the next Payment.\nPattern: Always\nRisk: Low\nVerify: Test: open the Account page on a slow connection; the date shows within 2 seconds.\n\n",
+          ""
+        ]
+      ],
+      "why": "Nothing says that it was ever needed"
+    },
+    {
+      "bug": "A wrong input rule that hides a clash",
+      "expect": [],
+      "edits": [
+        [
+          "  Past due: Customer cancels > Retries used up > Payment fails > Payment succeeds > Customer resubscribes\n",
+          "  Past due: Retries used up > Payment fails > Payment succeeds > Customer resubscribes\n"
+        ],
+        [
+          "  not (cancel_asked and resubscribe_asked)",
+          "  not (cancel_asked and (payment_ok or payment_failed)) | source: a hunch\n  not (cancel_asked and resubscribe_asked)"
+        ]
+      ],
+      "why": "The checker takes an input rule as true. That is why each one names its source"
+    },
+    {
+      "bug": "Two requirements that conflict under different conditions",
+      "expect": [],
+      "edits": [
+        [
+          "ID: R21",
+          "ID: R23\nText: WHILE a Subscription is Suspended, the Billing service shall retry the Payment every 1 day.\nPattern: State\nSource: sales lead\nRisk: Medium\nVerify: Test: count the Payments.\n\nID: R21"
+        ]
+      ],
+      "why": "R4 stops the retries and R23 goes on with them. The conditions differ, so nothing compares the two"
+    },
+    {
+      "bug": "A Verify that doesn't show the requirement holds",
+      "expect": [],
+      "edits": [
+        [
+          "Verify: Test: make a Payment succeed; the Receipt arrives within 5 minutes.",
+          "Verify: Inspection: ask the team whether Receipts work."
+        ]
+      ],
+      "why": "The checker sees that Verify is there, not that it is any good"
+    }
+  ]
+}

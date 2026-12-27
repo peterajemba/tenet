@@ -1,0 +1,29 @@
+# Answers from the invented owner of the billing rules: KEY = answer.
+# Every system, person and number here is made up for teaching.
+
+# Which team's words and rules stand
+glossary:Suspended = 1
+overlap:R2+R20 = R2 wins
+same-id:R5:2 = first
+cell-conflict:Past due|Customer cancels = Cancelled
+
+# A cancellation or a new start decides the step, whatever a Payment does on it
+guard-overlap:Past due|Payment succeeds+Customer cancels = Customer cancels wins
+guard-overlap:Past due|Payment fails+Customer cancels = Customer cancels wins
+guard-overlap:Past due|Retries used up+Customer cancels = Customer cancels wins
+guard-overlap:Suspended|Retries used up+Customer cancels = Customer cancels wins
+guard-overlap:Cancelled|Payment succeeds+Customer resubscribes = Customer resubscribes wins
+guard-overlap:Cancelled|Payment fails+Customer resubscribes = Customer resubscribes wins
+guard-overlap:Cancelled|Retries used up+Customer resubscribes = Customer resubscribes wins
+
+# Gaps in the notes
+open:input-rule:who owns the Account page? = Account page lead
+open:R3:Text:3 = 3
+define:Active = the state of a Subscription that is paid for and in use.
+define:Plan = the price and the features a Customer chose.
+field:R21:Verify = Test: open the Account page on a slow connection; the date shows within 2 seconds.
+wording:R21:quickly = within 2 seconds
+wording:R22:it = the Subscription
+wording:R6:it = that Payment
+split:R5 = WHEN the Customer cancels, the Billing service shall mark the Subscription Cancelled. || WHEN the Customer cancels, the Billing service shall send a final Receipt.
+overlap:R5a+R5b = both hold
