@@ -5,6 +5,7 @@ when its rules change; the tools say which spec versions they read.
 
 ## Unreleased
 
+- New check, `tools/release_check.py`: compares the version in the package, `CITATION.cff`, the spec, the checker and the README, and the DOI in the citation, the badge and the README's list. It runs on every pull request, and with Zenodo's own records when a release's tag is pushed.
 - `tenet agents` prints the instructions for coding agents, and `tenet help` tells agents to run it, so a project that uses Tenet doesn't need its own copy of `AGENTS.md`. The page now uses the `tenet` commands.
 - The quick start writes to `.tenet/` instead of `tmp_build/`, which only this repository ignored. `.tenet/` is the name kept for what Tenet makes; the tools still write only where `--out` says.
 - One command, `tenet`, for all the tools: `tenet req check`, `tenet reconcile`, `tenet compile`, `tenet trace check` and `tenet owner check`. `pip install .` installs it, as the package `tenet-spec`; in a copy of the repository, `python -m tenet` is the same with no install. `tenet trace check` is always strict. The scripts still run by themselves, with the same options and output. The reconciler and the compiler now print how to use them when they get no file.

@@ -53,3 +53,18 @@ your code host, for example with a `CODEOWNERS` file and a protected branch.
 
 Two templates in `templates/` run it for you: `commit-msg`, a git hook, and
 `owner-check.yml`, a GitHub Actions workflow for pull requests.
+
+## `release_check.py`: Tenet's own version and DOIs
+
+For this repository's releases only. It compares the version in the package, the
+citation, the spec, the checker and the README, and the DOI in the citation, the
+README's badge and its list of versions. With `--zenodo` it also asks Zenodo
+which version each DOI belongs to.
+
+The everyday checks run it on each pull request, so a version bump that misses a
+file fails before the tag exists. `release.yml` runs it again, with Zenodo, when
+a release's tag is pushed. Zenodo makes a version's DOI only once the release is
+published, so at that point the citation still has the DOI of the version before,
+and the check says so without failing. After the commit that adds the new DOI,
+run the workflow by hand to compare it with Zenodo. A DOI that is never added
+fails the check at the next release.

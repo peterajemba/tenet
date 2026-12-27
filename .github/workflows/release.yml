@@ -1,0 +1,32 @@
+name: Release check
+
+# Runs when a release's tag is pushed, and by hand after its DOI is added.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compare the version, the citation and the Zenodo DOIs
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          if [ -n "$TAG" ]; then
+            python tools/release_check.py --tag "$TAG" --zenodo
+          else
+            python tools/release_check.py --zenodo
+          fi

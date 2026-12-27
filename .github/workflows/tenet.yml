@@ -30,6 +30,9 @@ jobs:
           python -m unittest discover -s examples/tests
           python -m unittest discover -s tenet/tests
 
+      - name: Compare the version and the citation
+        run: python tools/release_check.py
+
       - name: Reconcile, compile and trace the example
         run: |
           mkdir -p /tmp/tenet-build
