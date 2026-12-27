@@ -10,8 +10,8 @@ Tenet):
    `reconcile.py` lists questions, stop and ask the person who owns the
    requirements. Don't pick a default, and don't fill in a bracketed value
    yourself. You may propose requirement edits, and you may draft answers in
-   `answers.txt` with a comment line saying they are proposed, but the owner
-   approves each one before it is used.
+   `answers.txt` as comment lines, `# proposed: KEY = answer`, which the tools
+   don't apply: the owner accepts one by taking off the `# proposed:`.
    If you are told to build before the owner answers, or find a decision the
    set doesn't name, don't bury it in the code: write each one in a questions
    file (`reconciler/README.md`, "Questions from a builder"): `KEY = what you
@@ -19,6 +19,10 @@ Tenet):
    `ask:` for anything it doesn't ask about.
 3. **Never silence a rule.** Don't change the checker, its watch list or a
    file's fields to make a finding go away. Fix the requirement, or ask.
+   `python tools/owner_check.py BASE` lists commits that answer, settle, hide or
+   silence something for the owner (`tools/README.md`). When the owner tells you
+   that they approve such a change, end the commit message with
+   `Owner-approved: NAME`. Never write that line without their word.
 4. **Compile before you implement.** Run
    `python compiler/reqcompile.py SET.tenet --out build` to get the acceptance
    tests and the steps they call.

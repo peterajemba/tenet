@@ -66,6 +66,7 @@ It has limits worth knowing. The reconciler finds clashes between requirements t
 | `reconciler/` | `reconcile.py` | Merges several sets into one, turns gaps and clashes into questions, folds in answers, and renders the set as text, notation, or a state diagram, with scores |
 | `compiler/` | `reqcompile.py` | Turns a checked set into acceptance tests, with steps for a person or an agent to write, a Given/When/Then feature file, and a trace table |
 | `tools/` | `trace_check.py` | Traces requirement IDs to tests in both directions. With `--strict` it fails a build when a requirement has no test or a test fails |
+| | `owner_check.py` | Fails a build when a commit answers, settles, hides or silences something that is the requirement owner's to decide, with no word that the owner approved it. Git hook and GitHub Actions templates are in [`tools/`](tools/README.md) |
 
 Every example system is invented for teaching: no real company, product, person, or data.
 
@@ -107,7 +108,7 @@ Each folder has its own README. New to Tenet? Start with [`docs/GUIDE.md`](docs/
 
 ### For coding agents
 
-Coding agents should read [`AGENTS.md`](AGENTS.md) before touching `.tenet` files: agents may propose requirement edits or draft answers in `answers.txt` for the owner to approve, but must never silence `reqcheck.py` rules, assume answers to open questions, or hand-edit trace IDs.
+Coding agents should read [`AGENTS.md`](AGENTS.md) before touching `.tenet` files: agents may propose requirement edits or draft answers in `answers.txt`, as comment lines, for the owner to approve, but must never silence `reqcheck.py` rules, assume answers to open questions, or hand-edit trace IDs.
 
 ## Tests
 
