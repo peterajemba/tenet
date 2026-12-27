@@ -678,3 +678,44 @@ class AnswersKeepThePriorityLine(unittest.TestCase):
                 if pair <= set(new):
                     a, b = sorted(pair, key=at.get)
                     self.assertIn((a, b), known)
+
+
+class AnswersThatSettleNothing(unittest.TestCase):
+
+    def test_the_question_stays_open_and_the_report_says_why(self):
+        # In 0.4 each of these made its question disappear.
+        sets = reconcile.load(example_paths())
+        plain = len(reconcile.reconcile(sets, {}).questions)
+        for key, answer, why in (("overlap:R12+R4", "maybe later", "isn't an answer"),
+                                 ("table:R5", "no idea", "isn't an answer"),
+                                 ("cell:Stopped|Power returns", "skip", "skipped"),
+                                 ("glossary:Robot", "skip", "skipped")):
+            result = reconcile.reconcile(reconcile.load(example_paths()), {key: answer})
+            self.assertEqual(len(result.questions), plain, key)
+            self.assertIn(key, keys(result))
+            self.assertEqual(result.unused, [])
+            self.assertIn(why, result.waiting[0])
+
+    def test_same_id_and_duplicate_need_an_option(self):
+        a, b = HEADER + req(GOOD), HEADER + req("WHEN the Gate is opened, the Robot shall wait.")
+        self.assertIn("same-id:R1:2", keys(run(a, b, answers={"same-id:R1:2": "whichever"})))
+        b = HEADER + req(GOOD, rid="R2")
+        self.assertIn("duplicate:R1+R2", keys(run(a, b, answers={"duplicate:R1+R2": "R7"})))
+
+    def test_guard_overlap_needs_an_option(self):
+        result = run(GUARDED, answers={KEY_MOVING: "the safe one", KEY_DOCKING: "1"})
+        self.assertIn(KEY_MOVING, keys(result))
+        self.assertNotIn(KEY_DOCKING, keys(result))
+        self.assertIn("isn't an answer", result.waiting[0])
+
+    def test_ask_loop_asks_again_but_leaves_a_skipped_question(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "a.tenet")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(GUARDED)
+            replies = iter(["skip", "the safe one", "1", "skip"])   # way-out, Moving twice, Docking
+            shown = []
+            result = reconcile.ask_loop([path], os.path.join(tmp, "answers.txt"),
+                                        read=lambda _: next(replies), write=shown.append)
+        self.assertIn("  'the safe one' isn't an answer to this question.", shown)
+        self.assertEqual(keys(result), ["way-out:Stopped", KEY_DOCKING])
