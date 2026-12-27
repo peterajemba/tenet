@@ -24,8 +24,7 @@ Link to the source repository where you can. If you change the rules, say that y
 
 ## 1. Purpose and scope
 
-Tenet is an open requirements language. Each requirement written in it is a tenet: one exact behavior, paired with the check that shows it holds.
-
+Tenet is an open requirements language. Each requirement written in it is a tenet: one exact behavior, with how to verify that the built system does it.
 
 The notation gives each requirement a fixed shape, so that people and agents read it one way and fixed rules can check it.
 
@@ -52,6 +51,11 @@ The five text patterns come from EARS, the Easy Approach to Requirements Syntax,
 - **Glossary term:** a word or phrase defined in the glossary. Glossary terms are capitalized in requirement text.
 - **Open value:** anything in square brackets: a number, a name or a decision nobody has settled yet.
 - **Set:** one file of requirements.
+- **Condition:** when a requirement applies, the words after WHEN, WHILE, IF or WHERE. EARS calls the one after WHEN a trigger. An event's guard and an input rule are conditions too, written over the inputs.
+- **Response:** what the system does then, the words after “shall”.
+- **Behavior:** a condition and its response together, which is what one requirement states.
+- **Check:** to hold a set against the rules in section 8. A program does it.
+- **Verify:** to show, by a test or an inspection, that the built system does what a requirement says. The Verify field says how.
 
 ## 3. A file at a glance
 
@@ -194,7 +198,7 @@ An input rule is a claim about the world the system runs in, so it needs the sam
 | Pattern | Shape | Example (invented) |
 | --- | --- | --- |
 | Always | The \[system\] shall \[response\]. | The Robot shall travel at no more than 1.5 metres per second. |
-| Event | WHEN \[trigger\], the \[system\] shall \[response\]. | WHEN the Gate is opened, every Robot in the Zone shall Stop. |
+| Event | WHEN \[condition\], the \[system\] shall \[response\]. | WHEN the Gate is opened, every Robot in the Zone shall Stop. |
 | State | WHILE \[state\], the \[system\] shall \[response\]. | WHILE an Emergency stop is in effect, the Robot shall accept no command except Resume. |
 | Unwanted | IF \[unwanted condition\], THEN the \[system\] shall \[response\]. | IF the Robot has not received a Heartbeat for 3 seconds, THEN the Robot shall Stop. |
 | Optional | WHERE \[feature is present\], the \[system\] shall \[response\]. | WHERE the Zone has a second Gate, the Robot shall treat either Gate opening as the Gate opening. |
@@ -307,13 +311,13 @@ The clean example, `robot.tenet`, gets no errors and 14 open values. Its table h
 
 ### 8.4 The ambiguity score (new in 0.4)
 
-When every event has a guard, the reference checker also says how much of the state table's behaviour the set still leaves open, in bits, on a line before the counts:
+When every event has a guard, the reference checker also says how much of the state table's behavior the set still leaves open, in bits, on a line before the counts:
 
 ```text
 Ambiguity: 2.00 bits left open in the state table (Moving 1.00, Docking 1.00).
 ```
 
-The score counts the ways the owner could still settle the table. A way to settle it picks a next state for every row whose next state is an open value, and an order of a state's events that keeps its priority line. On each step, the first happening event in that order decides, and a step with no event keeps the state. For each state, the checker counts how many different behaviours its steps can have across all the ways to settle it, over every assignment of the inputs its guards use. The state's share is the base-2 logarithm of that count, and the set's score is the sum of the shares. A set scores 0 exactly when every way to settle it gives the same behaviour.
+The score counts the ways the owner could still settle the table. A way to settle it picks a next state for every row whose next state is an open value, and an order of a state's events that keeps its priority line. On each step, the first happening event in that order decides, and a step with no event keeps the state. For each state, the checker counts how many different behaviors its steps can have across all the ways to settle it, over every assignment of the inputs its guards use. The state's share is the base-2 logarithm of that count, and the set's score is the sum of the shares. A set scores 0 exactly when every way to settle it gives the same behavior.
 
 In the guard example, each of Moving and Docking has one step where the Gate opens and the Battery is low, with two possible next states, so each leaves 1 bit and the set leaves 2. A row whose next state is open, in a set with five states, leaves log2 5, about 2.32 bits, when its event can decide a step. Rows that say `n/a` are left out, as are events that a holding event always beats.
 

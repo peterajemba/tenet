@@ -21,8 +21,8 @@ python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconci
 
 That gives 10 questions. Among them: the two notes define "Robot" two ways,
 disagree about what a moving robot does when the gate opens, and have R4
-("finish the current Shelf move") and R12 ("Stop") answering the same trigger
-differently.
+("finish the current Shelf move") and R12 ("Stop") giving different responses
+under the same condition.
 
 Now fold in the invented owner's answers:
 
@@ -150,7 +150,7 @@ table to show it, so 0 bits alone doesn't mean that a set is settled.
 | `same-id:ID:N` | Two sets give one ID different texts |
 | `duplicate:A+B` | Two IDs have the same text |
 | `cell-conflict:STATE|EVENT` | Two sets fill one state table cell differently |
-| `overlap:A+B` | Two requirements answer the same trigger differently |
+| `overlap:A+B` | Two requirements give different responses under the same condition |
 | `field:ID:FIELD` | A field the risk level needs is missing |
 | `table:ID` | A high-risk requirement is in no state table row |
 | `define:TERM` | A capitalized term isn't in the glossary |

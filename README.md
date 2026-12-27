@@ -6,9 +6,9 @@
 
 **New to Tenet? Start with the [15-minute guide](docs/GUIDE.md).**
 
-Tenet Spec is an open requirements language and a deterministic toolchain for writing clear, verifiable specifications that people and coding agents read the same way. **No AI model takes part in checking, reconciling, or compiling**, so the same input always gives the exact same result.
+Tenet Spec is an open requirements language and a deterministic toolchain for writing clear specifications that a program can check, and that people and coding agents read the same way. **No AI model takes part in checking, reconciling, or compiling**, so the same input always gives the exact same result.
 
-Each tenet pairs one exact behavior with the check that shows it holds. The tools check a set of tenets against [23 fixed rules](#the-23-rules), reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
+Each tenet states one exact behavior (when this condition holds, the system gives this response) and says how to verify that the built system does so. The tools check a set of tenets against [23 fixed rules](#the-23-rules), reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
 
 > **Status:** early public release, version 0.4. The syntax and rules are open for feedback.
 
@@ -34,7 +34,7 @@ Text: WHEN the Gate is opened, the Robot shall finish the current Shelf move.
 
 ```text
 [overlap:R12+R4]
-  R12 and R4 answer the same trigger differently. Can both hold, or does one win?
+  R12 and R4 give different responses under the same condition. Can both hold, or does one win?
   1. both hold
   2. R12 wins
   3. R4 wins
@@ -54,11 +54,23 @@ Scenario: R12 WHEN the Gate is opened, every Robot in the Zone shall Stop.
 | R12 | High | test_R12_the_gate_is_opened, test_R12_table_moving_gate_opens, test_R12_table_stopped_gate_opens | Test: open the Gate during a run; every Robot Stops. |
 ```
 
+### Words used here
+
+| Word | Means |
+| :--- | :--- |
+| **Condition** | When a requirement applies: the words after WHEN, WHILE, IF or WHERE. EARS calls the one after WHEN a trigger |
+| **Response** | What the system does then: the words after "shall" |
+| **Behavior** | The two together, one whole tenet: under this condition, this response. It is what Given, When and Then say in a feature file |
+| **Check** | What the tools do to a *specification*: read it, and hold it against the fixed rules |
+| **Verify** | What a test or an inspection does to the *built system*: show that it behaves as the tenet says. Every tenet has a `Verify` field that says how |
+
+So a set can pass every check and still describe a system that nobody has verified, or the wrong system.
+
 ## Where Tenet fits
 
 Tenet sits between a product document and the code. It is stricter than prose, so people and agents can't read a requirement two ways, and lighter than formal methods, so it needs no special training. It builds on the EARS patterns for requirement text, and it writes Gherkin feature files rather than replacing them.
 
-It has limits worth knowing. The reconciler finds clashes between requirements that use the same words for the same trigger, not ones worded differently. Since version 0.2, a set can give its state table's events guards over true-or-false inputs, and the checker then fails any two events that can happen on the same step and lead to different states (rule N17), until the owner says which wins. Since version 0.3, it also warns when a table has no guards at all, since it can't then look for such clashes (rule N20). Since version 0.4, the check is exact: it reports a clash only when some step really has two next states, it skips steps that a set's input rules rule out, and it says how many bits of the table's behaviour a set still leaves open. The exact check tries up to 16 inputs per state. Above that, the checker compares events two at a time and warns you: it still finds clashes between the pairs it can check, but may also report one that a third event always settles, and it names any pair it couldn't check. `--require-exact` fails the check in either case ([the limit in full](notation/SPEC.md#8-checker-rules)). A clean check means a set is well formed, not that it is right: whether a requirement is needed, and whether it says what the owner meant, still takes a person.
+It has limits worth knowing. The reconciler finds clashes between requirements that word their condition the same way, or whose wordings a glossary file matches, not ones that merely mean the same. Since version 0.2, a set can give its state table's events guards over true-or-false inputs, and the checker then fails any two events that can happen on the same step and lead to different states (rule N17), until the owner says which wins. Since version 0.3, it also warns when a table has no guards at all, since it can't then look for such clashes (rule N20). Since version 0.4, the check is exact: it reports a clash only when some step really has two next states, it skips steps that a set's input rules rule out, and it says how many bits of the table's behavior a set still leaves open. The exact check tries up to 16 inputs per state. Above that, the checker compares events two at a time and warns you: it still finds clashes between the pairs it can check, but may also report one that a third event always settles, and it names any pair it couldn't check. `--require-exact` fails the check in either case ([the limit in full](notation/SPEC.md#8-checker-rules)). A clean check means a set is well formed, not that it is right: whether a requirement is needed, and whether it says what the owner meant, still takes a person.
 
 ## What's here
 

@@ -67,15 +67,17 @@ Risk: Medium
 Verify: Test: enter a correct Code; the Lock unlocks within 1 second.
 ```
 
-- **WHEN** marks the trigger. The five patterns (Always, WHEN, WHILE, IF and
+- **WHEN** marks the condition, and the words after "shall" are the response.
+  Together they are one behavior. The five patterns (Always, WHEN, WHILE, IF and
   THEN, WHERE) come from EARS, published by Alistair Mavin and colleagues in
   2009.
 - **One "shall"** per requirement. Two responses are two requirements.
 - **A number with a unit** replaces "quickly".
 - **[Brackets]** mark a value nobody has settled yet. The checker lists each
   one as a question for the owner, so open decisions can't hide.
-- **Verify** names the check that shows the requirement holds. Every tenet
-  needs one, whatever its risk.
+- **Verify** says how to show that the built system does this, by a test or an
+  inspection. The checker checks the text; Verify is about the system. Every
+  tenet needs one, whatever its risk.
 - **Risk** sets which other fields you need. Low needs ID, Text, Pattern,
   Risk and Verify. Medium adds Source. High adds Why, and a state table row or a
   reason it needs none.
