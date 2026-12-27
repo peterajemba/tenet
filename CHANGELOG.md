@@ -5,6 +5,7 @@ when its rules change; the tools say which spec versions they read.
 
 ## Unreleased
 
+- Reconciler: fixed answers that settled nothing but still took their question off the list, such as `overlap:R12+R4 = maybe later`. The question now stays open, and the report says why.
 - Reconciler: fixed `guard-overlap` answers that changed more than they said. When a state already had a priority line, `A wins` could move A down the line, reversing an order the owner had written, or decide a clash between A and a third event that nobody had answered, and drop the owner's own answer to it. Now an answer never reverses the line, every answer for a state is weighed together, and one that would decide an open question waits, listed under "Answers not applied yet". A set with only two clashing events in a state gets the same result as before.
 - Reconciler: fixed a crash on answering a question about an open value in an input rule, such as `source: [site safety officer]`. The question's key is now `open:input-rule:VALUE`.
 - New tool, `tools/owner_check.py`: compares the files before and after each commit and fails when one answers a question, settles an open value or a priority, changes an input rule or its source, or removes, down-rates or exempts a requirement, unless its message ends with `Owner-approved: NAME`. A git hook and a GitHub Actions workflow are in `tools/templates/`. `AGENTS.md` now asks builders to draft answers as `# proposed:` comment lines, which the reconciler never applies; before, a drafted answer was live as soon as it was in the file.

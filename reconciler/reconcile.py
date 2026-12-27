@@ -178,6 +178,10 @@ def _choice(answer, options):
     return None
 
 
+def _skipped(answer):
+    return not answer.strip() or answer.strip().lower() == "skip"
+
+
 def _rule_line(condition, fields):
     """An input rule line from its condition and fields, source first."""
     parts = [condition] + [f"{k}: {fields[k]}" for k in ("source", "why") if fields.get(k)]
@@ -357,11 +361,12 @@ def merge(sets, answers, used):
 
     def ask(q):
         written, answer = find_answer(answers, q)
-        if written is not None:
-            used.add(written)
-            return answer
-        questions.append(q)
-        return None
+        pick_one = q.kind in ("same-id", "duplicate")
+        if written is None or _skipped(answer) or (pick_one and not _choice(answer, q.options)):
+            questions.append(q)
+            return None
+        used.add(written)
+        return answer
 
     for name, rs in sets:
         model.problems.extend(rs.problems)
@@ -669,7 +674,7 @@ def _row(model, state, event):
 def apply_answer(model, q, answer):
     """Apply one answer. Returns a line describing the change, or None if nothing changed."""
     a = answer.strip()
-    if not a or a.lower() == "skip":
+    if _skipped(a):
         return None
     parts = q.key.split(":")
     kind = parts[0]
@@ -912,7 +917,7 @@ def settle_priorities(model, questions, answers, used, changes):
 # ---------------------------------------------------------------- the loop
 
 def reconcile(sets, answers, aliases=None):
-    used = set()
+    used, not_applied = set(), set()
     model, merge_questions, changes = merge(sets, answers, used)
     for _ in range(MAX_ROUNDS):
         changes += auto_fixes(model)
@@ -928,14 +933,23 @@ def reconcile(sets, answers, aliases=None):
                     changes.append(change)
                     progressed = True
                     break  # the model changed: look again
+                not_applied.add(written)
         if not progressed:
             break
     findings = reqcheck.check(model)
     questions = model_questions(model, findings, aliases)
     _, waiting = settle_priorities(model, questions, answers, used, changes)
-    questions = merge_questions + [q for q in questions if find_answer(answers, q)[0] not in used]
+    # An answer that changed nothing doesn't settle its question: it stays open.
+    questions = merge_questions + [q for q in questions
+                                   if find_answer(answers, q)[0] not in used - not_applied]
     held = {w.split(": ", 1)[0] for w in waiting}
-    unused = [k for k in answers if k not in used and k not in held]
+    for q in questions:
+        written, answer = find_answer(answers, q)
+        if written is not None and written not in held:
+            held.add(written)
+            waiting.append(f"{written}: " + ("skipped" if _skipped(answer) else
+                                             f"'{answer}' isn't an answer to this question"))
+    unused = [k for k in answers if (k not in used or k in not_applied) and k not in held]
     return Result(model, questions, changes, used, unused, findings, waiting)
 
 
@@ -1119,7 +1133,12 @@ def ask_loop(paths, answers_path, read=input, write=print, aliases=None):
         result = reconcile(load(paths), read_answers(answers_path), aliases)
         asked = False
         for q in result.questions:
+            written, answer = find_answer(read_answers(answers_path), q)
+            if written is not None and _skipped(answer):
+                continue
             write(q.as_text())
+            if written is not None:
+                write(f"  '{answer}' isn't an answer to this question.")
             answer = read("  Answer (Enter to skip): ").strip()
             if answer:
                 append_answer(answers_path, q.key, answer)

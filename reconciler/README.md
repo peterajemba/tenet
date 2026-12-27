@@ -41,7 +41,8 @@ python reconciler/reconcile.py A.tenet B.tenet --answers my_answers.txt --ask
 
 It asks each open question, saves your answer in `my_answers.txt`, and goes
 round again, because one answer can change the other questions. Press Enter to
-skip a question. Each line of the answers file is `KEY = answer`; you can edit
+skip a question. An answer the reconciler can't apply, or `skip`, leaves its
+question open, and the report lists it under "Answers not applied yet". Each line of the answers file is `KEY = answer`; you can edit
 it by hand and run again.
 
 A question about a pair, such as `overlap:R12+R4`, names the pair in the order
