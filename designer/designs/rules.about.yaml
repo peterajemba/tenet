@@ -1,0 +1,25 @@
+# What each option of rules.yaml means, in one sentence.
+
+rendering:
+  server_rendered: Render HTML on the server so pages load fast and search engines can index them.
+  static_site: Pre-build static HTML files that can be served from a CDN and cached offline.
+  client_spa: Serve a single-page app that renders views in the browser.
+auth_mode:
+  sessions: Require signed-in sessions to access user-specific data.
+  public: Serve all content without sign-in.
+offline_cache:
+  service_worker: Cache assets and data in a service worker so the feature works offline.
+  none: Do not cache data for offline use.
+updates:
+  live_push: Push changes over a live connection such as WebSockets or server-sent events.
+  polling: Poll the backend on a timer to fetch fresh data.
+  on_refresh: Load data only when the user opens or refreshes the page.
+  custom_sync: Leave sync behavior out of the automatic rules so a person designs it.
+data_access:
+  user_scoped: Stream or poll updates scoped to the signed-in user.
+  user_on_demand: Fetch user-specific data only when requested.
+  public_feed: Stream or poll a shared public feed for everyone.
+  public_static: Serve public data on request without live updates.
+caching:
+  shared_cdn: Cache responses on a shared CDN for low latency across users.
+  private_cache: Cache responses per user or browser so private data never leaks across users.
