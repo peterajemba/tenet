@@ -94,7 +94,7 @@ Verify: Test: open the Gate during a run; every Robot Stops.
 
 ### 4.1 Lines
 
-- A file is plain UTF-8 text. A file name ends in `.tenet`, or `.ten` for short.
+- A file is plain UTF-8 text. A file name ends in `.tenet`, or `.ten` for short. A folder named just `.tenet` is not a set: it is where tools may put what they make.
 - A line that starts with `#` is a comment. Blank lines are ignored.
 - Every other line that starts at the left edge is `Name: value`.
 - An indented line continues the field above it, or adds an item to the header list above it.

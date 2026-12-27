@@ -154,6 +154,14 @@ class OwnerCheck(unittest.TestCase):
         self.commit("add")
         self.assertEqual(self.run_tool(self.base, "HEAD").returncode, 0)
 
+    def test_the_output_folder_holds_no_decisions(self):
+        self.write(".tenet/merged.tenet", SET)
+        self.write(".tenet/answers.txt", ANSWERS)
+        self.commit("build")
+        self.write(".tenet/merged.tenet", SET.replace("wait [2] seconds", "wait 2 seconds"))
+        self.commit("build again")
+        self.assertEqual(self.run_tool(self.base).returncode, 0)
+
     def test_approval_line_lets_a_commit_through(self):
         self.write("answers.txt", ANSWERS.replace("R1 wins", "R3 wins"))
         self.commit("owner changed their mind\n\nOwner-approved: Priya Example")

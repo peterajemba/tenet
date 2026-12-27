@@ -43,7 +43,8 @@ apply. The owner accepts it by taking off the `# proposed:`.
 # proposed: overlap:R12+R4 = R12 wins
 ```
 
-New sets are drafts, so adding one needs no approval.
+New sets are drafts, so adding one needs no approval. Files in a `.tenet/` folder are
+copies that the tools made, so they aren't checked.
 
 **It is a tripwire, not a lock.** The tool can't tell who typed the approval
 line. It stops changes that nobody noticed, and leaves a record of who was said
