@@ -137,12 +137,21 @@ Every example system is invented for teaching: no real company, product, person,
 
 ## Quick start
 
-Python 3.10 or later. Everything uses the standard library, so there's nothing to install. Run from the repository root. The commands write to a `tmp_build` folder, which git ignores, so your working tree stays clean. On Windows, put each command on one line.
+You need Python 3.10 or later, and the `tenet` command. Tenet itself uses only Python's standard library, so installing it brings in nothing else.
 
 ```bash
-# 0. Get the tenet command (or type "python -m tenet" in place of "tenet", with no install)
-pip install .
+# as a command of its own, with pipx
+pipx install git+https://github.com/peterajemba/tenet
 
+# or into the Python environment you are in
+pip install git+https://github.com/peterajemba/tenet
+```
+
+If you don't have Python, [python.org](https://www.python.org/downloads/) has installers, and most Linux distributions include it. There is no ready-made program or container image that runs without Python yet.
+
+To try the examples below, get a copy of the repository and run them from its root. There, `python -m tenet` works in place of `tenet` with no install. The commands write to a `tmp_build` folder, which git ignores, so your working tree stays clean. On Windows, put each command on one line.
+
+```bash
 # 1. Check a set against the 23 fixed rules
 tenet req check notation/examples/robot.tenet
 
