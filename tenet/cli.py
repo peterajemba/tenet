@@ -79,8 +79,15 @@ def overview():
              "Usage: tenet COMMAND ...", "", "Commands:"]
     lines += [f"  {c.name:<{width}}  {c.summary}" for c in COMMANDS]
     lines += ["", "tenet help COMMAND shows a command's options, and tenet --version the version.",
-              "Every command follows fixed rules. No AI model takes part."]
+              "", "Coding agents: run tenet agents before you touch a .tenet file.",
+              "", "Every command follows fixed rules. No AI model takes part."]
     return "\n".join(lines) + "\n"
+
+
+def agents():
+    """The instructions for coding agents, a copy of AGENTS.md in the repository."""
+    with open(os.path.join(HERE, "AGENTS.md"), encoding="utf-8") as f:
+        return f.read()
 
 
 def find(argv):
@@ -95,6 +102,9 @@ def find(argv):
 def _help(argv):
     if not argv:
         sys.stdout.write(overview())
+        return 0
+    if argv == ["agents"]:
+        print("tenet agents prints the instructions for coding agents that work with .tenet files.")
         return 0
     command, rest = find(argv)
     if command and not rest:
@@ -116,6 +126,9 @@ def main(argv=None):
         return _help(argv[1:])
     if argv[0] in ("--version", "-V"):
         print(f"tenet {version()}")
+        return 0
+    if argv[0] == "agents":
+        sys.stdout.write(agents())
         return 0
     command, args = find(argv)
     if command is None:

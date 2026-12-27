@@ -93,6 +93,19 @@ class Help(unittest.TestCase):
             self.assertLessEqual(set(cli.TAKES_VALUE[command.name]), set(re.findall(r"--[a-z-]+", usage)))
             self.assertLessEqual(noted - {"--ask"}, set(cli.TAKES_VALUE[command.name]) | {"--answers"}, command.name)
 
+    def test_help_sends_agents_to_their_instructions(self):
+        self.assertIn("Coding agents: run tenet agents before you touch a .tenet file.", tenet("help").stdout)
+        with tempfile.TemporaryDirectory() as tmp:
+            page = tenet("agents", cwd=tmp)
+        self.assertEqual(page.returncode, 0)
+        with open(os.path.join(ROOT, "AGENTS.md"), encoding="utf-8") as f:
+            self.assertEqual(page.stdout, f.read(), "copy AGENTS.md to tenet/AGENTS.md after changing it")
+
+    def test_agents_page_names_real_commands(self):
+        import re
+        named = set(re.findall(r"`tenet ([a-z]+(?: check)?)", cli.agents()))
+        self.assertLessEqual(named, {c.name for c in cli.COMMANDS} | {"agents"})
+
     def test_version(self):
         self.assertRegex(tenet("--version").stdout, r"^tenet \d+\.\d+\n$")
 

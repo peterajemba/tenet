@@ -25,6 +25,9 @@ tenet = "tenet.cli:main"
 [tool.setuptools]
 packages = ["tenet", "tenet.notation", "tenet.reconciler", "tenet.compiler", "tenet.tools"]
 
+[tool.setuptools.package-data]
+tenet = ["AGENTS.md"]
+
 [tool.setuptools.package-dir]
 "tenet" = "tenet"
 "tenet.notation" = "notation"

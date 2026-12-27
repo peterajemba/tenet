@@ -45,6 +45,7 @@ jobs:
           cp -r reconciler/examples /tmp/tenet-examples
           cd /tmp
           tenet --version
+          tenet agents
           tenet reconcile tenet-examples/safety_workshop.tenet tenet-examples/product_workshop.tenet --answers tenet-examples/answers.txt --out cli/merged.tenet
           tenet req check cli/merged.tenet
           tenet compile cli/merged.tenet --out cli/build

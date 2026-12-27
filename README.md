@@ -204,7 +204,7 @@ Two things to know:
 
 ### For coding agents
 
-Coding agents should read [`AGENTS.md`](AGENTS.md) before touching `.tenet` files: agents may propose requirement edits or draft answers in `answers.txt`, as comment lines, for the owner to approve, but must never silence `reqcheck.py` rules, assume answers to open questions, or hand-edit trace IDs.
+Coding agents should run `tenet agents` before touching `.tenet` files. It prints [`AGENTS.md`](AGENTS.md), so a project that uses Tenet needs no copy of that file, and `tenet help` points agents to it. In short: agents may propose requirement edits or draft answers in `answers.txt`, as comment lines, for the owner to approve, but must never silence the checker's rules, assume answers to open questions, or hand-edit trace IDs.
 
 ## Tests
 
