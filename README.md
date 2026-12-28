@@ -18,7 +18,7 @@ Each tenet states one exact behavior (when this condition holds, the system give
 
 The settled set is often all that a coding agent, or a person, needs to write code, tests or documents. The compiler is there for when you also want tests and a trace that come from the set by fixed rules and not from a model's reading of it.
 
-> **Status:** early public release, version 0.4. The syntax and rules are open for feedback.
+> **Status:** early public release, version 0.5. The syntax and rules are open for feedback.
 
 ## What a Tenet workflow catches
 
@@ -96,7 +96,7 @@ The compiler copies the level into the trace table and the feature file, as the 
 
 Tenet sits between a product document and the code. It is stricter than prose, so people and agents can't read a requirement two ways, and lighter than formal methods, so it needs no special training. It builds on the EARS patterns for requirement text, and it writes Gherkin feature files rather than replacing them.
 
-It has limits worth knowing. The reconciler finds clashes between requirements that word their condition the same way, or whose wordings a glossary file matches, not ones that merely mean the same. Since version 0.2, a set can give its state table's events guards over true-or-false inputs, and the checker then fails any two events that can happen on the same step and lead to different states (rule N17), until the owner says which wins. Since version 0.3, it also warns when a table has no guards at all, since it can't then look for such clashes (rule N20). Since version 0.4, the check is exact: it reports a clash only when some step really has two next states, it skips steps that a set's input rules rule out, and it says how many bits of the table's behavior a set still leaves open. The exact check tries up to 16 inputs per state. Above that, the checker compares events two at a time and warns you: it still finds clashes between the pairs it can check, but may also report one that a third event always settles, and it names any pair it couldn't check. `--require-exact` fails the check in either case ([the limit in full](notation/SPEC.md#8-checker-rules)). A clean check means a set is well formed, not that it is right: whether a requirement is needed, and whether it says what the owner meant, still takes a person.
+It has limits worth knowing. The reconciler finds clashes between requirements that word their condition the same way, or whose wordings a glossary file matches, not ones that merely mean the same. Since version 0.2, a set can give its state table's events guards over true-or-false inputs, and the checker then fails any two events that can happen on the same step and lead to different states (rule N17), until the owner says which wins. Since version 0.3, it also warns when a table has no guards at all, since it can't then look for such clashes (rule N20). Since version 0.4, the check is exact: it reports a clash only when some step really has two next states, it skips steps that a set's input rules rule out, and it says how many bits of the table's behavior a set still leaves open. The exact check tries up to 16 inputs per state. Above that, the checker compares events two at a time and, since version 0.5, always warns you: it still finds clashes between the pairs it can check, but may also report one that a third event always settles, and it names any pair it couldn't check. `--require-exact` fails the check in either case ([the limit in full](notation/SPEC.md#8-checker-rules)). A clean check means a set is well formed, not that it is right: whether a requirement is needed, and whether it says what the owner meant, still takes a person.
 
 ## What Tenet doesn't do, on purpose
 
@@ -118,6 +118,7 @@ An AI model can still work *around* the tools: drafting a set, proposing answers
 | `tools/` | `trace_check.py` | Traces requirement IDs to tests in both directions. With `--strict` it fails a build when a requirement has no test or a test fails |
 | | `owner_check.py` | Fails a build when a commit answers, settles, hides or silences something that is the requirement owner's to decide, with no word that the owner approved it. Git hook and GitHub Actions templates are in [`tools/`](tools/README.md) |
 | `examples/` | `billing/`, `seeded_bugs/` | A realistic, messy case: two teams' notes on subscription billing, settled into one set. And 33 bugs planted in that set, with what the tools catch and what they miss on purpose |
+| `designer/` | `render.py` | A standalone prototype by Steven Lai, apart from the language and its tools: it turns facts and guesses about a system, and a team's rules, into design decisions that can be traced, and draws them as an interactive graph. It isn't part of the `tenet` command, and it needs PyYAML. See [`designer/`](designer/README.md) |
 
 Every example system is invented for teaching: no real company, product, person, or data.
 
@@ -221,15 +222,18 @@ python -m unittest discover -s tenet/tests
 
 The most useful contributions are example sets for new domains (sign-in and retries, offline sync, billing and rounding, robotics, safety-critical workflows) and edge-case tests for the checker's rules. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
+Thank you to **Steven Lai**, who wrote the [designer](designer/README.md) prototype.
+
 ## License and commercial use
 
 - **Code:** MIT License, see [`LICENSE`](LICENSE).
 - **Specification and guide** (`notation/SPEC.md`, `docs/GUIDE.md`): Creative Commons Attribution 4.0 (CC BY 4.0), see [`LICENSE-SPEC.md`](LICENSE-SPEC.md).
+- **Fonts** (`designer/renderer/fonts/`): Inter and Space Grotesk, by their own authors, under the SIL Open Font License 1.1, see [their license files](designer/renderer/fonts/README.md).
 
 **Can my company use this?** Yes. You can use Tenet commercially, and your own `.tenet` files stay yours: nothing in either license reaches them. Credit the specification only when you share or adapt `SPEC.md` or `GUIDE.md`.
 
 ## How to credit
 
-> Tenet Spec, version 0.4, by Peter Ajemba, licensed under CC BY 4.0.
+> Tenet Spec, version 0.5, by Peter Ajemba, licensed under CC BY 4.0.
 
 `CITATION.cff` gives the same credit in a form GitHub and reference managers read. Version 0.4 is archived on Zenodo with the DOI [10.5281/zenodo.25617272](https://doi.org/10.5281/zenodo.25617272), version 0.3 with the DOI [10.5281/zenodo.25616997](https://doi.org/10.5281/zenodo.25616997), version 0.2 with the DOI [10.5281/zenodo.25608299](https://doi.org/10.5281/zenodo.25608299), and version 0.1 with the DOI [10.5281/zenodo.25434621](https://doi.org/10.5281/zenodo.25434621).
