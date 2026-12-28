@@ -6,8 +6,8 @@ Usage, from the repository root:
 
 This tool is for Tenet's own releases, not for projects that use Tenet.
 
-It reads the version in pyproject.toml, CITATION.cff, the spec, the checker and
-the README, and the DOI in CITATION.cff, the README's badge and the README's
+It reads the version in pyproject.toml, the tenet command, CITATION.cff, the
+spec, the checker and the README, and the DOI in CITATION.cff, the README's badge and the README's
 list of versions, and reports any two that differ.
 
 Zenodo makes a version's DOI only after its release is published. So between a
@@ -37,6 +37,7 @@ API = "https://zenodo.org/api/records/"
 # (file, what it states, pattern whose one group is a version)
 VERSIONS = (
     ("pyproject.toml", "the package version", r'(?m)^version = "([^"]+)"'),
+    ("tenet/__init__.py", "the version the command prints", r'(?m)^__version__ = "([^"]+)"'),
     ("CITATION.cff", "the version to cite", r'(?m)^version: "?([^"\n]+)"?'),
     ("README.md", "the status line", r"early public release, version (\d+(?:\.\d+)+)"),
 )

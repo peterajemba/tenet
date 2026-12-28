@@ -4,11 +4,11 @@
 
 *What must hold, written so it can be checked.*
 
-**New to Tenet? Start with the [15-minute guide](docs/GUIDE.md).**
+**New to Tenet? Start with the [15-minute guide](https://github.com/peterajemba/tenet/blob/main/docs/GUIDE.md).**
 
 Tenet Spec is an open requirements language and a deterministic toolchain for writing clear specifications that a program can check, and that people and coding agents read the same way. **No AI model takes part in checking, reconciling, or compiling**, so the same input always gives the exact same result.
 
-Each tenet states one exact behavior (when this condition holds, the system gives this response) and says how to verify that the built system does so. The tools check a set of tenets against [23 fixed rules](#the-23-rules), reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
+Each tenet states one exact behavior (when this condition holds, the system gives this response) and says how to verify that the built system does so. The tools check a set of tenets against [23 fixed rules](https://github.com/peterajemba/tenet#the-23-rules), reconcile sets written by different teams into explicit questions, and compile settled sets into acceptance tests and a trace table.
 
 **What you get, even if you never compile a test:**
 
@@ -18,7 +18,7 @@ Each tenet states one exact behavior (when this condition holds, the system give
 
 The settled set is often all that a coding agent, or a person, needs to write code, tests or documents. The compiler is there for when you also want tests and a trace that come from the set by fixed rules and not from a model's reading of it.
 
-> **Status:** early public release, version 0.5. The syntax and rules are open for feedback.
+> **Status:** early public release, version 0.5.1. The syntax and rules are open for feedback.
 
 ## What a Tenet workflow catches
 
@@ -96,13 +96,13 @@ The compiler copies the level into the trace table and the feature file, as the 
 
 Tenet sits between a product document and the code. It is stricter than prose, so people and agents can't read a requirement two ways, and lighter than formal methods, so it needs no special training. It builds on the EARS patterns for requirement text, and it writes Gherkin feature files rather than replacing them.
 
-It has limits worth knowing. The reconciler finds clashes between requirements that word their condition the same way, or whose wordings a glossary file matches, not ones that merely mean the same. Since version 0.2, a set can give its state table's events guards over true-or-false inputs, and the checker then fails any two events that can happen on the same step and lead to different states (rule N17), until the owner says which wins. Since version 0.3, it also warns when a table has no guards at all, since it can't then look for such clashes (rule N20). Since version 0.4, the check is exact: it reports a clash only when some step really has two next states, it skips steps that a set's input rules rule out, and it says how many bits of the table's behavior a set still leaves open. The exact check tries up to 16 inputs per state. Above that, the checker compares events two at a time and, since version 0.5, always warns you: it still finds clashes between the pairs it can check, but may also report one that a third event always settles, and it names any pair it couldn't check. `--require-exact` fails the check in either case ([the limit in full](notation/SPEC.md#8-checker-rules)). A clean check means a set is well formed, not that it is right: whether a requirement is needed, and whether it says what the owner meant, still takes a person.
+It has limits worth knowing. The reconciler finds clashes between requirements that word their condition the same way, or whose wordings a glossary file matches, not ones that merely mean the same. Since version 0.2, a set can give its state table's events guards over true-or-false inputs, and the checker then fails any two events that can happen on the same step and lead to different states (rule N17), until the owner says which wins. Since version 0.3, it also warns when a table has no guards at all, since it can't then look for such clashes (rule N20). Since version 0.4, the check is exact: it reports a clash only when some step really has two next states, it skips steps that a set's input rules rule out, and it says how many bits of the table's behavior a set still leaves open. The exact check tries up to 16 inputs per state. Above that, the checker compares events two at a time and, since version 0.5, always warns you: it still finds clashes between the pairs it can check, but may also report one that a third event always settles, and it names any pair it couldn't check. `--require-exact` fails the check in either case ([the limit in full](https://github.com/peterajemba/tenet/blob/main/notation/SPEC.md#8-checker-rules)). A clean check means a set is well formed, not that it is right: whether a requirement is needed, and whether it says what the owner meant, still takes a person.
 
 ## What Tenet doesn't do, on purpose
 
 - **It doesn't guess at meaning.** No AI model and no semantic matching inside the checker, the reconciler or the compiler. `--glossary` is a lookup of phrases that a person listed, not a judgment that two phrases are alike.
 - **It doesn't decide.** The tools ask; the owner answers. They never pick a default, rank two requirements by risk, or apply what a builder assumed.
-- **It doesn't say that a set is right.** A clean check means that it is well formed. [Seeded bugs](examples/seeded_bugs/README.md) shows seven kinds of mistake that pass clean.
+- **It doesn't say that a set is right.** A clean check means that it is well formed. [Seeded bugs](https://github.com/peterajemba/tenet/blob/main/examples/seeded_bugs/README.md) shows seven kinds of mistake that pass clean.
 - **It doesn't need a solver.** Guards are true or false, with no conditions on numbers, so the tools run on standard Python alone and give the same example step every time.
 - **It doesn't write the product's code.** The compiler stops at tests, steps to fill in, and a trace.
 
@@ -112,19 +112,19 @@ An AI model can still work *around* the tools: drafting a set, proposing answers
 
 | Folder | Tool | What it does |
 | :--- | :--- | :--- |
-| `notation/` | `SPEC.md`, `reqcheck.py` | Tenet's specification, and a checker that applies it: checks a set of tenets against [23 fixed rules](#the-23-rules) and lists every open value as a question |
+| `notation/` | `SPEC.md`, `reqcheck.py` | Tenet's specification, and a checker that applies it: checks a set of tenets against [23 fixed rules](https://github.com/peterajemba/tenet#the-23-rules) and lists every open value as a question |
 | `reconciler/` | `reconcile.py` | Merges several sets into one, turns gaps and clashes into questions, folds in answers, and renders the set as text, notation, or a state diagram, with scores |
 | `compiler/` | `reqcompile.py` | Turns a checked set into acceptance tests, with steps for a person or an agent to write, a Given/When/Then feature file, and a trace table |
 | `tools/` | `trace_check.py` | Traces requirement IDs to tests in both directions. With `--strict` it fails a build when a requirement has no test or a test fails |
-| | `owner_check.py` | Fails a build when a commit answers, settles, hides or silences something that is the requirement owner's to decide, with no word that the owner approved it. Git hook and GitHub Actions templates are in [`tools/`](tools/README.md) |
+| | `owner_check.py` | Fails a build when a commit answers, settles, hides or silences something that is the requirement owner's to decide, with no word that the owner approved it. Git hook and GitHub Actions templates are in [`tools/`](https://github.com/peterajemba/tenet/blob/main/tools/README.md) |
 | `examples/` | `billing/`, `seeded_bugs/` | A realistic, messy case: two teams' notes on subscription billing, settled into one set. And 33 bugs planted in that set, with what the tools catch and what they miss on purpose |
-| `designer/` | `render.py` | A standalone prototype by Steven Lai, apart from the language and its tools: it turns facts and guesses about a system, and a team's rules, into design decisions that can be traced, and draws them as an interactive graph. It isn't part of the `tenet` command, and it needs PyYAML. See [`designer/`](designer/README.md) |
+| `designer/` | `render.py` | A standalone prototype by Steven Lai, apart from the language and its tools: it turns facts and guesses about a system, and a team's rules, into design decisions that can be traced, and draws them as an interactive graph. It isn't part of the `tenet` command, and it needs PyYAML. See [`designer/`](https://github.com/peterajemba/tenet/blob/main/designer/README.md) |
 
 Every example system is invented for teaching: no real company, product, person, or data.
 
 ## The 23 rules
 
-`reqcheck.py` applies these and no others. Each finding names its rule, and [section 8 of the specification](notation/SPEC.md#8-checker-rules) defines them in full, with which are errors and which are warnings.
+`reqcheck.py` applies these and no others. Each finding names its rule, and [section 8 of the specification](https://github.com/peterajemba/tenet/blob/main/notation/SPEC.md#8-checker-rules) defines them in full, with which are errors and which are warnings.
 
 | About | Rules |
 | :--- | :--- |
@@ -142,11 +142,13 @@ You need Python 3.10 or later, and the `tenet` command. Tenet itself uses only P
 
 ```bash
 # as a command of its own, with pipx
-pipx install git+https://github.com/peterajemba/tenet
+pipx install tenet-spec
 
 # or into the Python environment you are in
-pip install git+https://github.com/peterajemba/tenet
+pip install tenet-spec
 ```
+
+The package is `tenet-spec` and the command is `tenet`. The package called `tenet` on PyPI is someone else's and has nothing to do with this one.
 
 If you don't have Python, [python.org](https://www.python.org/downloads/) has installers, and most Linux distributions include it. There is no ready-made program or container image that runs without Python yet.
 
@@ -205,7 +207,7 @@ Two things to know:
 
 ### For coding agents
 
-Coding agents should run `tenet agents` before touching `.tenet` files. It prints [`AGENTS.md`](AGENTS.md), so a project that uses Tenet needs no copy of that file, and `tenet help` points agents to it. In short: agents may propose requirement edits or draft answers in `answers.txt`, as comment lines, for the owner to approve, but must never silence the checker's rules, assume answers to open questions, or hand-edit trace IDs.
+Coding agents should run `tenet agents` before touching `.tenet` files. It prints [`AGENTS.md`](https://github.com/peterajemba/tenet/blob/main/AGENTS.md), so a project that uses Tenet needs no copy of that file, and `tenet help` points agents to it. In short: agents may propose requirement edits or draft answers in `answers.txt`, as comment lines, for the owner to approve, but must never silence the checker's rules, assume answers to open questions, or hand-edit trace IDs.
 
 ## Tests
 
@@ -220,15 +222,15 @@ python -m unittest discover -s tenet/tests
 
 ## Contributing
 
-The most useful contributions are example sets for new domains (sign-in and retries, offline sync, billing and rounding, robotics, safety-critical workflows) and edge-case tests for the checker's rules. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+The most useful contributions are example sets for new domains (sign-in and retries, offline sync, billing and rounding, robotics, safety-critical workflows) and edge-case tests for the checker's rules. See [`CONTRIBUTING.md`](https://github.com/peterajemba/tenet/blob/main/CONTRIBUTING.md).
 
-Thank you to **Steven Lai**, who wrote the [designer](designer/README.md) prototype.
+Thank you to **Steven Lai**, who wrote the [designer](https://github.com/peterajemba/tenet/blob/main/designer/README.md) prototype.
 
 ## License and commercial use
 
-- **Code:** MIT License, see [`LICENSE`](LICENSE).
-- **Specification and guide** (`notation/SPEC.md`, `docs/GUIDE.md`): Creative Commons Attribution 4.0 (CC BY 4.0), see [`LICENSE-SPEC.md`](LICENSE-SPEC.md).
-- **Fonts** (`designer/renderer/fonts/`): Inter and Space Grotesk, by their own authors, under the SIL Open Font License 1.1, see [their license files](designer/renderer/fonts/README.md).
+- **Code:** MIT License, see [`LICENSE`](https://github.com/peterajemba/tenet/blob/main/LICENSE).
+- **Specification and guide** (`notation/SPEC.md`, `docs/GUIDE.md`): Creative Commons Attribution 4.0 (CC BY 4.0), see [`LICENSE-SPEC.md`](https://github.com/peterajemba/tenet/blob/main/LICENSE-SPEC.md).
+- **Fonts** (`designer/renderer/fonts/`): Inter and Space Grotesk, by their own authors, under the SIL Open Font License 1.1, see [their license files](https://github.com/peterajemba/tenet/blob/main/designer/renderer/fonts/README.md).
 
 **Can my company use this?** Yes. You can use Tenet commercially, and your own `.tenet` files stay yours: nothing in either license reaches them. Credit the specification only when you share or adapt `SPEC.md` or `GUIDE.md`.
 

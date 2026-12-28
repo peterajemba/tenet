@@ -3,6 +3,15 @@
 Spec versions and tool versions are listed together. A spec version changes
 when its rules change; the tools say which spec versions they read.
 
+## Tools 0.5.1 (December 2026)
+
+The first version on PyPI, as `tenet-spec`. The spec is still 0.5, and the rules, the file format and every tool's findings are the same as in 0.5.
+
+- Install: `pipx install tenet-spec` or `pip install tenet-spec`. The command is still `tenet`.
+- `README.md`: every link is now a full address, so that the links also work on the package's page. A test keeps them that way.
+- `tenet --version` prints the package's version and the spec's: `tenet 0.5.1 (Tenet Spec 0.5)`.
+- `tools/release_check.py` also compares the version that the command prints.
+
 ## Spec 0.5 and tools 0.5 (December 2026)
 
 Thank you to Steven Lai, who wrote the designer prototype.
