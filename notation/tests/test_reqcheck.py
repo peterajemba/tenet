@@ -7,6 +7,7 @@ Run from the repository root:
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -345,7 +346,7 @@ class GuardRules(unittest.TestCase):
         names = [f"x{n}" for n in range(reqcheck.MAX_GUARD_INPUTS + 1)]
         text = GUARDED.replace("Inputs: gate_open, battery_low", "Inputs: gate_open, battery_low, " + ", ".join(names))
         text = text.replace("Battery low: battery_low", "Battery low: " + " and ".join(names))
-        found = n17(guarded(text))
+        found = [f for f in n17(guarded(text)) if " + " in f.where]
         self.assertIn("overlap not checked", found[0].message)
         self.assertEqual(found[0].severity, "warning")
 
@@ -665,3 +666,199 @@ class InputRuleSources(unittest.TestCase):
         self.assertEqual(rule(found, "N22"), [])
         self.assertIn("open value in an input rule: [site safety officer]",
                       [f.message for f in rule(found, "N15")])
+
+
+# ---------------------------------------------------------------- the 16-input limit is never silent
+
+def wide(count):
+    """GUARDED with `count` inputs in each state, no pair of guards over the limit:
+    each guard uses about half of them."""
+    names = [f"x{n}" for n in range(count - 2)]
+    half = len(names) // 2
+    return GUARDED.replace("Inputs: gate_open, battery_low",
+                           "Inputs: gate_open, battery_low, " + ", ".join(names)) \
+        .replace("Events: Gate opens, Battery low", "Events: Gate opens, Battery low, Alarm") \
+        .replace("Gate opens: gate_open\n", "Gate opens: gate_open\n  Alarm: "
+                 + " and ".join(names[half:]) + "\n") \
+        .replace("Battery low: battery_low\n", "Battery low: battery_low and " + " and ".join(names[:half]) + "\n") \
+        .replace("  Moving | Battery low | Docking |\n", "  Moving | Battery low | Docking |\n  Moving | Alarm | Docking |\n") \
+        .replace("  Stopped | Battery low | Same |\n", "  Stopped | Battery low | Same |\n  Stopped | Alarm | Same |\n") \
+        .replace("  Docking | Battery low | Same |\n", "  Docking | Battery low | Same |\n  Docking | Alarm | Same |\n")
+
+
+def not_exact(found):
+    return [(f.rule, f.where) for f in found if isinstance(f, reqcheck.NotExact)]
+
+
+class InputLimit(unittest.TestCase):
+
+    def test_sixteen_inputs_are_checked_on_every_step(self):
+        found = guarded(wide(16))
+        self.assertEqual(not_exact(found), [])
+        self.assertTrue(n17(found))
+
+    def test_seventeen_inputs_say_which_states_fell_back(self):
+        found = guarded(wide(17))
+        # Stopped has no two rows that lead apart, so nothing is lost there.
+        self.assertEqual(not_exact(found), [("N17", "Moving"), ("N17", "Docking")])
+        first = [f for f in found if isinstance(f, reqcheck.NotExact)][0]
+        self.assertEqual(first.severity, "warning")
+        self.assertIn("use 17 inputs, more than the 16", first.message)
+        # The clashes themselves are still found, one pair at a time.
+        self.assertIn("Moving | Gate opens + Battery low",
+                      [f.where for f in found if f.severity == "error"])
+
+    def test_na_row_over_the_limit_says_so(self):
+        names = " and ".join(f"x{n}" for n in range(17))
+        text = GUARDED.replace("Inputs: gate_open, battery_low",
+                               "Inputs: gate_open, battery_low, " + names.replace(" and ", ", "))
+        text = text.replace("Battery low: battery_low", "Battery low: " + names)
+        text = text.replace("Stopped | Battery low | Same |", "Stopped | Battery low | n/a |")
+        self.assertIn(("N18", "Stopped | Battery low"), not_exact(guarded(text)))
+
+    def test_input_rules_over_the_limit_say_so(self):
+        names = [f"x{n}" for n in range(17)]
+        text = GUARDED.replace("Inputs: gate_open, battery_low",
+                               "Inputs: gate_open, battery_low, " + ", ".join(names))
+        text = text.replace("\nGuards:", "\nInput rules:\n  " + " or ".join(names)
+                            + " | source: test\n\nGuards:")
+        self.assertEqual(not_exact(guarded(text)), [("N21", "Input rules")])
+
+    def test_the_fallback_misses_no_clash(self):
+        # With the limit set to 2 of 3 inputs, every clash the exact check finds is
+        # either reported by the pairwise check or named as a pair it couldn't check.
+        import random
+        from unittest import mock
+        rnd = random.Random(11)
+        states, events, inputs = ["A", "B"], ["E1", "E2", "E3"], ["x", "y", "z"]
+        atoms = inputs + [f"not {i}" for i in inputs]
+        clashes = extra = 0
+        for _ in range(1500):
+            text = ("Tenet: 0.4\nSystem: Robot\n\nStates: A, B\nEvents: E1, E2, E3\nInputs: x, y, z\n\n"
+                    + ("Input rules: not (x and y) | source: test\n\n" if rnd.random() < 0.3 else "")
+                    + "Guards:\n" + "".join(f"  {e}: {rnd.choice([' and ', ' or ']).join(rnd.sample(atoms, rnd.randint(1, 2)))}\n"
+                                            for e in events)
+                    + "\nPriorities:\n" + "".join(f"  {s}: {' > '.join(rnd.sample(events, 2))}\n" for s in states)
+                    + "\nState table:\n" + "".join(f"  {s} | {e} | {rnd.choice(states)} |\n"
+                                                    for s in states for e in events))
+            exact = {f.where for f in n17(reqcheck.check_text(text)) if f.severity == "error"}
+            with mock.patch.object(reqcheck, "MAX_GUARD_INPUTS", 2):
+                found = n17(reqcheck.check_text(text))
+            reported = {f.where for f in found}
+            self.assertLessEqual(exact, reported, text)
+            clashes += len(exact)
+            extra += len({f.where for f in found if f.severity == "error"} - exact)
+        self.assertGreater(clashes, 100)
+        self.assertGreater(extra, 0)   # it does report clashes a third event settles
+
+    def run_cli(self, text, *flags):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "set.tenet")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text + req(GOOD, risk="High", extra=HIGH))
+            return subprocess.run([sys.executable, os.path.join(NOTATION, "reqcheck.py"), path, *flags],
+                                  capture_output=True, text=True)
+
+    def test_require_exact_fails_a_set_with_no_errors(self):
+        order = "Gate opens > Battery low > Alarm\n"
+        text = wide(17).replace("\nGuards:", f"\nPriorities:\n  Docking: {order}\nGuards:")
+        # Moving keeps two events that can't hold together, so it has a pair to check.
+        text = text.replace("Gate opens: gate_open\n", "Gate opens: gate_open and not x0 and not x14\n")
+        text = text.replace("Stopped | Battery low | Same", "Stopped | Battery low | Moving") \
+            .replace("Stopped | Alarm | Same", "Stopped | Alarm | Moving")
+        plain = self.run_cli(text)
+        self.assertEqual(plain.returncode, 0, plain.stdout)
+        strict = self.run_cli(text, "--require-exact")
+        self.assertEqual(strict.returncode, 1)
+        self.assertEqual(strict.stdout.splitlines()[-1], plain.stdout.splitlines()[-1])
+        self.assertIn("Not exact: 2 parts of the check", strict.stderr)
+
+    def test_require_exact_passes_within_the_limit(self):
+        with open(os.path.join(NOTATION, "examples", "robot_guards_settled.tenet"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(reqcheck.gate(reqcheck.parse(text), reqcheck.check_text(text),
+                                       require_exact=True), [])
+
+    def test_unknown_option_is_refused(self):
+        # A misspelt gate must not pass for one that ran.
+        result = self.run_cli(GUARDED, "--require-exat")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Unknown option --require-exat", result.stderr)
+
+
+# ---------------------------------------------------------------- limits for a build
+
+class AmbiguityLimit(unittest.TestCase):
+
+    # Settled but for 2 open bits, with no error: the two events agree wherever they meet.
+    OPEN = GUARDED.replace("Moving | Battery low | Docking |", "Moving | Battery low | [Docking?] |") \
+        .replace("Docking | Battery low | Same |", "Docking | Battery low | Stopped |") \
+        .replace("Stopped | Battery low | Same |", "Stopped | Battery low | Moving |") \
+        .replace("Battery low: battery_low\n", "Battery low: battery_low and not gate_open\n")
+
+    def run_cli(self, text, *flags):
+        return InputLimit.run_cli(self, text, *flags)
+
+    def test_without_a_limit_open_bits_never_fail(self):
+        result = self.run_cli(self.OPEN)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Ambiguity: 1.58 bits", result.stdout)
+        self.assertEqual(result.stderr, "")
+
+    def test_limit_fails_above_and_passes_at(self):
+        over = self.run_cli(self.OPEN, "--max-ambiguity", "1.5")
+        self.assertEqual(over.returncode, 1)
+        self.assertIn("Too ambiguous: 1.58 bits left open, and the limit is 1.5 (Moving 1.58).", over.stderr)
+        self.assertEqual(self.run_cli(self.OPEN, "--max-ambiguity", "1.58").returncode, 0)
+
+    def test_strict_is_zero_bits_unless_a_limit_is_given(self):
+        self.assertEqual(self.run_cli(self.OPEN, "--strict").returncode, 1)
+        self.assertEqual(self.run_cli(self.OPEN, "--strict", "--max-ambiguity", "2").returncode, 0)
+
+    def test_settled_set_passes_strict(self):
+        path = os.path.join(NOTATION, "examples", "robot_guards_settled.tenet")
+        result = subprocess.run([sys.executable, os.path.join(NOTATION, "reqcheck.py"), path, "--strict"],
+                                capture_output=True, text=True)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+    def test_a_table_with_no_score_fails_the_limit(self):
+        path = os.path.join(NOTATION, "examples", "robot.tenet")
+        result = subprocess.run([sys.executable, os.path.join(NOTATION, "reqcheck.py"), path,
+                                 "--max-ambiguity", "99"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("the score can't be given", result.stderr)
+        self.assertIn("the set has no guards", result.stderr)
+
+    def test_a_set_with_no_table_has_nothing_to_score(self):
+        rs = reqcheck.parse(HEADER + req(GOOD))
+        self.assertEqual(reqcheck.gate(rs, reqcheck.check(rs), True, 0), [])
+
+    def test_a_state_over_the_input_limit_fails_the_limit(self):
+        rs = reqcheck.parse(wide(17))
+        self.assertIn("more than 16 inputs", reqcheck.gate(rs, [], max_ambiguity=50)[0])
+
+    def test_json_stays_readable(self):
+        import json
+        result = self.run_cli(self.OPEN, "--json", "--strict")
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue(json.loads(result.stdout))
+
+    def test_a_bad_limit_is_refused(self):
+        for value in (["-1"], ["lots"], ["nan"], ["inf"], []):
+            result = self.run_cli(self.OPEN, "--max-ambiguity", *value)
+            self.assertEqual(result.returncode, 2, value)
+            self.assertIn("needs a number of bits", result.stderr)
+
+
+class RuleLists(unittest.TestCase):
+
+    def test_every_page_that_lists_the_rules_lists_them_all(self):
+        import re
+        with open(os.path.join(NOTATION, "reqcheck.py"), encoding="utf-8") as f:
+            rules = set(re.findall(r'(?:Finding|NotExact)\("(N\d\d)"', f.read()))
+        self.assertEqual(rules, {f"N{n:02d}" for n in range(23)})
+        for page, row in (("SPEC.md", r"^\| (N\d\d) \|"), ("README.md", r"^\| (N\d\d) \|"),
+                          (os.path.join("..", "README.md"), r"\*\*(N\d\d)\*\*")):
+            with open(os.path.join(NOTATION, page), encoding="utf-8") as f:
+                listed = re.findall(row, f.read(), re.MULTILINE)
+            self.assertEqual(sorted(listed), sorted(rules), page)

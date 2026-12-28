@@ -24,8 +24,7 @@ Link to the source repository where you can. If you change the rules, say that y
 
 ## 1. Purpose and scope
 
-Tenet is an open requirements language. Each requirement written in it is a tenet: one exact behavior, paired with the check that shows it holds.
-
+Tenet is an open requirements language. Each requirement written in it is a tenet: one exact behavior, with how to verify that the built system does it.
 
 The notation gives each requirement a fixed shape, so that people and agents read it one way and fixed rules can check it.
 
@@ -52,6 +51,11 @@ The five text patterns come from EARS, the Easy Approach to Requirements Syntax,
 - **Glossary term:** a word or phrase defined in the glossary. Glossary terms are capitalized in requirement text.
 - **Open value:** anything in square brackets: a number, a name or a decision nobody has settled yet.
 - **Set:** one file of requirements.
+- **Condition:** when a requirement applies, the words after WHEN, WHILE, IF or WHERE. EARS calls the one after WHEN a trigger. An event's guard and an input rule are conditions too, written over the inputs.
+- **Response:** what the system does then, the words after “shall”.
+- **Behavior:** a condition and its response together, which is what one requirement states.
+- **Check:** to hold a set against the rules in section 8. A program does it.
+- **Verify:** to show, by a test or an inspection, that the built system does what a requirement says. The Verify field says how.
 
 ## 3. A file at a glance
 
@@ -90,7 +94,7 @@ Verify: Test: open the Gate during a run; every Robot Stops.
 
 ### 4.1 Lines
 
-- A file is plain UTF-8 text. A file name ends in `.tenet`, or `.ten` for short.
+- A file is plain UTF-8 text. A file name ends in `.tenet`, or `.ten` for short. A folder named just `.tenet` is not a set: it is where tools may put what they make.
 - A line that starts with `#` is a comment. Blank lines are ignored.
 - Every other line that starts at the left edge is `Name: value`.
 - An indented line continues the field above it, or adds an item to the header list above it.
@@ -194,7 +198,7 @@ An input rule is a claim about the world the system runs in, so it needs the sam
 | Pattern | Shape | Example (invented) |
 | --- | --- | --- |
 | Always | The \[system\] shall \[response\]. | The Robot shall travel at no more than 1.5 metres per second. |
-| Event | WHEN \[trigger\], the \[system\] shall \[response\]. | WHEN the Gate is opened, every Robot in the Zone shall Stop. |
+| Event | WHEN \[condition\], the \[system\] shall \[response\]. | WHEN the Gate is opened, every Robot in the Zone shall Stop. |
 | State | WHILE \[state\], the \[system\] shall \[response\]. | WHILE an Emergency stop is in effect, the Robot shall accept no command except Resume. |
 | Unwanted | IF \[unwanted condition\], THEN the \[system\] shall \[response\]. | IF the Robot has not received a Heartbeat for 3 seconds, THEN the Robot shall Stop. |
 | Optional | WHERE \[feature is present\], the \[system\] shall \[response\]. | WHERE the Zone has a second Gate, the Robot shall treat either Gate opening as the Gate opening. |
@@ -218,6 +222,8 @@ An input rule is a claim about the world the system runs in, so it needs the sam
 ## 6. Risk levels
 
 Match the precision of a requirement to what a wrong build would cost.
+
+The person who writes a requirement proposes its level, and the owner of the requirements decides it. A tool must not work out or change a level by itself. The level sets which fields the requirement needs, and nothing else: it doesn't say which of two clashing requirements wins.
 
 | Risk | Examples | What the requirement needs |
 | --- | --- | --- |
@@ -256,14 +262,24 @@ A checker for version 0.4 applies these rules and no others. The rules are fixed
 | N14 | Error | A state with no event that leads out of it |
 | N15 | Info | Every open value, as a question for the owner |
 | N16 | Warning | A Terms field naming something that isn’t a glossary term |
-| N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step, with no happening event beating either (exact check new in 0.4), and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a pair of guards with more inputs than the checker tries (warning) |
-| N18 | Warning (new in 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state |
+| N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step, with no happening event beating either (exact check new in 0.4), and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a state, or a pair of guards, with more inputs than the checker tries (warning) |
+| N18 | Warning (new in 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state. Also a row it can't check, because the guard uses more inputs than the checker tries |
 | N19 | Warning (new in 0.3) | A second priority line for one state, which the checker ignores, or a priority line that names an event more than once |
 | N20 | Warning (new in 0.3) | A state table with no guards in which some state has rows leading to different next states, named in the message: the checker can't tell whether those events happen on the same step, so it can't check them for clashes. Rows whose next state is `n/a` or an open value are left out |
-| N21 | Warning (new in 0.4) | Input rules that can't all hold at once, so no step is possible. N00 also covers an input rule that can't be read or uses a name not in Inputs, and Input rules with no Inputs |
+| N21 | Warning (new in 0.4) | Input rules that can't all hold at once, so no step is possible, or rules that use more inputs than the checker tries, so it can't tell. N00 also covers an input rule that can't be read or uses a name not in Inputs, and Input rules with no Inputs |
 | N22 | Warning (new in 0.4) | An input rule with no `source:`. N00 also covers a part after the condition that isn't `name: value` |
 
-A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the state's guards use, so it needs no solver and always gives the same answer (new in 0.4; version 0.3 tried the inputs of the two guards only, and ignored third events). The reference checker tries at most 16 inputs per state, that is 65,536 assignments. For a state with more, it checks one pair at a time as 0.3 does, and warns about a pair whose two guards use more than 16.
+A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the state's guards use, so it needs no solver and always gives the same answer (new in 0.4; version 0.3 tried the inputs of the two guards only, and ignored third events). 
+**The 16-input limit.** The reference checker tries at most 16 inputs together, that is 65,536 assignments, counting the inputs that input rules bring in. Above that, it does less, and always says so with a warning:
+
+| What uses more than 16 inputs | What the checker does | What that costs |
+| --- | --- | --- |
+| The guards of one state | Checks one pair of events at a time, as 0.3 does (N17 warning naming the state) | It still finds every clash between the pairs it checks, since a clash is always between two events. It can also report one that a third event always settles |
+| The two guards of one pair | Doesn't check the pair (N17 warning naming the pair) | A clash between those two events can be missed |
+| One guard whose row says `n/a` | Doesn't check the row (N18 warning) | A step with no next state can be missed |
+| The input rules | Doesn't check that they can all hold (N21 warning) | Rules that rule out every step can be missed |
+
+So above the limit, a state with no N17 error and no pair left unchecked still has one next state on every step. The ambiguity score isn't given for a state above the limit. For a set where nothing may go unchecked, `--require-exact` makes the checker, or the reconciler on the merged set, exit with code 1 when it gives any of these warnings. The remedy is a smaller state: split it, or replace several inputs with one that names what they mean together. A solver such as Z3 could go further, but it is left out on purpose: the tools run on standard Python alone, and a second engine could pick a different example step for the same file.
 
 With the exact check, N17 is silent exactly when the table gives one next state on every step, as long as every event has a guard, no row says `n/a` and no next state is an open value: N18, N20 and N15 report the cases left out. A clean result then means the table is settled, and a clash means some step has two possible next states. The reference checker's tests check this both ways on random tables.
 
@@ -278,7 +294,7 @@ FILE:LINE: RULE SEVERITY WHERE: MESSAGE
 robot_flawed.tenet:42: N03 error R40: IF with no THEN.
 ```
 
-The last line counts errors, warnings and open values. A checker should exit with code 1 when there is an error and 0 otherwise, so it can run in a build. With `--json`, the reference checker prints the same findings as a list of objects. Section 8.4 describes one more line, the ambiguity score, which comes before the counts (new in 0.4).
+The last line counts errors, warnings and open values. A checker should exit with code 1 when there is an error and 0 otherwise, so it can run in a build. With `--require-exact`, it also exits with code 1 when part of the check wasn't exact, and says why on standard error. With `--json`, the reference checker prints the same findings as a list of objects. Section 8.4 describes one more line, the ambiguity score, which comes before the counts (new in 0.4).
 
 ### 8.2 What the reference checker finds in the flawed example
 
@@ -297,21 +313,27 @@ The clean example, `robot.tenet`, gets no errors and 14 open values. Its table h
 
 ### 8.4 The ambiguity score (new in 0.4)
 
-When every event has a guard, the reference checker also says how much of the state table's behaviour the set still leaves open, in bits, on a line before the counts:
+When every event has a guard, the reference checker also says how much of the state table's behavior the set still leaves open, in bits, on a line before the counts:
 
 ```text
 Ambiguity: 2.00 bits left open in the state table (Moving 1.00, Docking 1.00).
 ```
 
-The score counts the ways the owner could still settle the table. A way to settle it picks a next state for every row whose next state is an open value, and an order of a state's events that keeps its priority line. On each step, the first happening event in that order decides, and a step with no event keeps the state. For each state, the checker counts how many different behaviours its steps can have across all the ways to settle it, over every assignment of the inputs its guards use. The state's share is the base-2 logarithm of that count, and the set's score is the sum of the shares. A set scores 0 exactly when every way to settle it gives the same behaviour.
+The score counts the ways the owner could still settle the table. A way to settle it picks a next state for every row whose next state is an open value, and an order of a state's events that keeps its priority line. On each step, the first happening event in that order decides, and a step with no event keeps the state. For each state, the checker counts how many different behaviors its steps can have across all the ways to settle it, over every assignment of the inputs its guards use. The state's share is the base-2 logarithm of that count, and the set's score is the sum of the shares. A set scores 0 exactly when every way to settle it gives the same behavior.
 
 In the guard example, each of Moving and Docking has one step where the Gate opens and the Battery is low, with two possible next states, so each leaves 1 bit and the set leaves 2. A row whose next state is open, in a set with five states, leaves log2 5, about 2.32 bits, when its event can decide a step. Rows that say `n/a` are left out, as are events that a holding event always beats.
 
-The score isn't a rule: it never fails a check, and it isn't counted in the last line. The checker gives no score for a set without guards, or with an event that has no readable guard, and says why. It skips a state whose guards use more than 16 inputs, or that has too many ways to settle to count, and says which. `--ambiguity` prints the score as JSON, with each state's share.
+The score isn't a rule: it never fails a check on its own, and it isn't counted in the last line. A team that wants a build to stop on an unsettled table sets a limit: `--max-ambiguity BITS` makes the reference checker exit with code 1 when the score is above the limit or can't be given, and `--strict` is `--max-ambiguity 0` with `--require-exact`. The checker gives no score for a set without guards, or with an event that has no readable guard, and says why. It skips a state whose guards use more than 16 inputs, or that has too many ways to settle to count, and says which. `--ambiguity` prints the score as JSON, with each state's share.
 
 ## 9. What fixed rules can’t check
 
 A checker can’t tell whether a requirement is necessary, whether it says what the owner meant, whether two requirements conflict in meaning beyond the clashes guards can show, or what the set leaves out beyond its state table. A clean result means the set is well formed, not that it is right. Those judgments need a person.
+
+Some things are left out on purpose, so that the same file always gets the same findings and any tool can follow this spec:
+
+- **Meaning.** A conforming checker doesn't use an AI model or any other measure of how alike two phrases are. A tool may compare phrases that a person has listed as the same, as the reference reconciler does with a glossary file.
+- **Decisions.** A conforming tool reports what is open and doesn't settle it: no default values, no winner picked by risk or by order.
+- **Conditions on numbers.** Guards and input rules stay true or false (section 8).
 
 ## 10. Versions and change
 

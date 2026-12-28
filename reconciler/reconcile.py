@@ -4,16 +4,17 @@ Usage, from the repository root:
 
     python reconciler/reconcile.py FILE.tenet [FILE.tenet ...]
         [--answers ANSWERS.txt] [--ask] [--out MERGED.tenet]
-        [--questions BUILDER_QUESTIONS.txt ...]
+        [--questions BUILDER_QUESTIONS.txt ...] [--glossary GLOSSARY.txt]
         [--render report|questions|notation|text|diagram|scores]
+        [--max-ambiguity BITS] [--require-exact] [--strict]
 
 The reconciler:
 
 1. reads one or more sets, even small ones with a few requirements each,
 2. merges them into one model, and turns every clash between them into a
    question (two meanings for a term, two texts for an ID, two answers for
-   the same state table cell, two requirements that answer the same trigger
-   differently),
+   the same state table cell, two requirements that give different
+   responses under the same condition),
 3. runs the notation checker on the model and turns what only the owner can
    settle into more questions (open values, undefined terms, missing fields,
    numbers with no unit, vague words, empty state table cells),
@@ -34,8 +35,24 @@ decisions it had to make in a questions file, in the same "KEY = answer" form,
 with an optional indented "why:" line under an entry. With --questions, the
 reconciler shows each one beside the question it answers, flags builder answers
 that differ from the owner's, and lists decisions the set doesn't ask about
-(keys that start "ask:"). It never applies a builder's answer: the owner does. The reconciler can tell you that a set is
-well formed and where it needs the owner. It can't tell you that it is right.
+(keys that start "ask:"). It never applies a builder's answer: the owner does.
+
+Two teams often name one thing two ways. With --glossary, the reconciler reads
+a file of "canonical: alias1, alias2" lines and compares requirements as if
+every alias were its canonical phrase, so "WHEN the door opens" and "WHEN the
+Gate is opened" can meet in one overlap question. The words are looked up, never
+guessed, and nothing is rewritten: questions and merged sets keep each
+requirement's own wording.
+
+Exit code: 0, whatever the report says. With --require-exact, 1 when the merged
+set has a state, a row or input rules with more than 16 inputs, so that part of
+the check wasn't done on every step. With --max-ambiguity BITS, 1 when the merged
+state table leaves more than BITS bits open, or the score can't be given. With
+--strict, 1 for either of these with a limit of 0 bits, and also when a question
+is still open or the checker finds an error in the merged set.
+
+The reconciler can tell you that a set is well formed and where it needs the
+owner. It can't tell you that it is right.
 """
 import os
 import re
@@ -75,6 +92,7 @@ class Result:
     used: set
     unused: list
     findings: list
+    waiting: list = field(default_factory=list)   # answers read but not applied, and why
 
 
 # ---------------------------------------------------------------- answers file
@@ -158,6 +176,10 @@ def _choice(answer, options):
         if a.lower() == option.lower():
             return option
     return None
+
+
+def _skipped(answer):
+    return not answer.strip() or answer.strip().lower() == "skip"
 
 
 def _rule_line(condition, fields):
@@ -248,6 +270,75 @@ def render_builder_notes(notes):
     return out
 
 
+# ---------------------------------------------------------------- glossary of aliases
+
+ARTICLE = re.compile(r"\b(the|a|an|every|each|all)\b\s*", re.IGNORECASE)
+
+
+def _norm_phrase(text):
+    """A phrase as the reconciler compares it: no articles, lower case, single spaces."""
+    return re.sub(r"\s+", " ", ARTICLE.sub("", text)).lower().strip()
+
+
+def parse_glossary(text, name="glossary"):
+    """Read 'canonical: alias1, alias2' lines into {alias: canonical}, both normalized.
+
+    Every canonical phrase maps to itself, so a longer canonical phrase is matched
+    before an alias inside it. Raises ValueError, naming the line, for a line that
+    can't be read and for a phrase that would stand for two things."""
+    aliases, lines = {}, {}
+    entries = []
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        canonical, colon, rest = line.partition(":")
+        canonical = _norm_phrase(canonical)
+        names = [_norm_phrase(a) for a in rest.split(",") if a.strip()]
+        if not colon or not canonical or not names or not all(names):
+            raise ValueError(f"{name}, line {number}: write 'canonical: alias1, alias2'.")
+        entries.append((number, canonical, names))
+    for number, canonical, _ in entries:
+        aliases[canonical] = canonical
+        lines.setdefault(canonical, number)
+    for number, canonical, names in entries:
+        for alias in names:
+            known = aliases.get(alias)
+            if known == canonical:
+                continue
+            if known == alias:
+                raise ValueError(f"{name}, line {number}: '{alias}' is given as an alias of "
+                                 f"'{canonical}', but line {lines[alias]} makes it a canonical "
+                                 "phrase of its own.")
+            if known is not None:
+                raise ValueError(f"{name}, line {number}: '{alias}' is given as an alias of "
+                                 f"'{canonical}', but line {lines[alias]} makes it an alias of "
+                                 f"'{known}'.")
+            aliases[alias] = canonical
+            lines[alias] = number
+    return aliases
+
+
+def read_glossary(path):
+    with open(path, encoding="utf-8") as f:
+        return parse_glossary(f.read(), os.path.basename(path))
+
+
+def _alias_pattern(aliases):
+    """One pattern for every phrase, longest first, or None when there are none."""
+    if not aliases:
+        return None
+    phrases = sorted(aliases, key=lambda p: (-len(p), p))
+    return re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(p) for p in phrases) + r")(?![\w-])")
+
+
+def _canonical(phrase, aliases):
+    """A normalized phrase with every alias replaced, in one pass, by its canonical
+    phrase. Used to compare, never to write."""
+    pattern = _alias_pattern(aliases)
+    return pattern.sub(lambda m: aliases[m.group(0)], phrase) if pattern else phrase
+
+
 # ---------------------------------------------------------------- merging
 
 def _norm(text):
@@ -270,11 +361,12 @@ def merge(sets, answers, used):
 
     def ask(q):
         written, answer = find_answer(answers, q)
-        if written is not None:
-            used.add(written)
-            return answer
-        questions.append(q)
-        return None
+        pick_one = q.kind in ("same-id", "duplicate")
+        if written is None or _skipped(answer) or (pick_one and not _choice(answer, q.options)):
+            questions.append(q)
+            return None
+        used.add(written)
+        return answer
 
     for name, rs in sets:
         model.problems.extend(rs.problems)
@@ -438,23 +530,23 @@ def _duplicates(model, ask, changes):
 # ---------------------------------------------------------------- questions from the model
 
 CONDITION = re.compile(r"^(WHEN|WHILE|IF|WHERE)\s+(.*?),\s+(?:THEN\s+)?(.*)$")
-ARTICLE = re.compile(r"\b(the|a|an|every|each|all)\b\s*", re.IGNORECASE)
 
 
-def _condition(text):
+def _condition(text, aliases=None):
+    """(keyword, condition, response), normalized for comparison, or None."""
     m = CONDITION.match(re.sub(r"\s+", " ", text.strip()))
     if not m:
         return None
-    clause = ARTICLE.sub("", m.group(2)).lower().strip()
-    response = ARTICLE.sub("", m.group(3)).lower().strip().rstrip(".")
-    return m.group(1), clause, response
+    clause = _norm_phrase(m.group(2))
+    response = _norm_phrase(m.group(3)).rstrip(".")
+    return m.group(1), _canonical(clause, aliases), _canonical(response, aliases)
 
 
-def overlaps(model):
-    """Pairs of requirements that answer the same trigger in different ways."""
+def overlaps(model, aliases=None):
+    """Pairs of requirements that give different responses under the same condition."""
     groups = {}
     for r in model.requirements:
-        c = _condition(r.get("Text"))
+        c = _condition(r.get("Text"), aliases)
         if c:
             groups.setdefault((c[0], c[1]), []).append((r, c[2]))
     pairs = []
@@ -466,13 +558,16 @@ def overlaps(model):
     return pairs
 
 
-def model_questions(model, findings):
+def model_questions(model, findings, aliases=None):
     qs = []
     reqs = {r.id: r for r in model.requirements}
 
-    for a, b in overlaps(model):
+    for a, b in overlaps(model, aliases):
+        # Say so when only the glossary file makes the two conditions the same.
+        by_alias = "" if _condition(a.get("Text"))[1] == _condition(b.get("Text"))[1] else \
+            "The glossary file says their conditions mean the same. "
         qs.append(Question(f"overlap:{a.id}+{b.id}", "overlap",
-                           f"{a.id} and {b.id} answer the same trigger differently. "
+                           f"{a.id} and {b.id} give different responses under the same condition. {by_alias}"
                            f"{a.id}: \"{a.get('Text')}\" {b.id}: \"{b.get('Text')}\" "
                            "Can both hold, or does one win?",
                            ["both hold", f"{a.id} wins", f"{b.id} wins"]))
@@ -545,6 +640,9 @@ def model_questions(model, findings):
                 fname = re.search(r"open value in (\w+):", f.message).group(1)
                 qs.append(Question(f"open:{r.id}:{fname}:{value}", "open",
                                    f"{r.id} {fname} has an open value: [{value}]. What is it?"))
+            elif f.where == "Input rules":
+                qs.append(Question(f"open:input-rule:{value}", "open",
+                                   f"An input rule has an open value: [{value}]. What is it?"))
             else:
                 qs.append(Question(f"open:table:{f.where}:{value}", "open",
                                    f"The state table cell {f.where} has an open value: [{value}]. "
@@ -576,7 +674,7 @@ def _row(model, state, event):
 def apply_answer(model, q, answer):
     """Apply one answer. Returns a line describing the change, or None if nothing changed."""
     a = answer.strip()
-    if not a or a.lower() == "skip":
+    if _skipped(a):
         return None
     parts = q.key.split(":")
     kind = parts[0]
@@ -600,21 +698,6 @@ def apply_answer(model, q, answer):
             return f"{a_id} and {b_id} both hold"
         return None
 
-    if kind == "guard-overlap":
-        state, pair = q.key.split(":", 1)[1].split("|", 1)
-        a_ev, b_ev = pair.split("+", 1)
-        choice = _choice(a, q.options)
-        if not choice:
-            return None
-        winner, loser = (a_ev, b_ev) if choice.startswith(a_ev + " ") else (b_ev, a_ev)
-        order, line = model.priorities.get(state, ([], 0))
-        order = [e for e in order if e != winner]
-        at = order.index(loser) if loser in order else len(order)
-        order.insert(at, winner)
-        if loser not in order:
-            order.append(loser)
-        model.priorities[state] = (order, line)
-        return f"Priorities: in {state}, {' > '.join(order)}"
     if kind == "guard":
         event = q.key.split(":", 1)[1]
         model.guards[event] = (a, 0)
@@ -709,6 +792,13 @@ def apply_answer(model, q, answer):
         else:
             model.table.append(TableRow(state, event, cells[0], refs, cells[2], 0))
         return f"State table: {state} | {event} goes to {cells[0]}"
+    if kind == "open" and parts[1] == "input-rule":
+        value = q.key.split(":", 2)[2]
+        for n, (text, line) in enumerate(model.input_rules):
+            if f"[{value}]" in text:
+                model.input_rules[n] = (text.replace(f"[{value}]", a, 1), line)
+                return f"Input rules: [{value}] is now {a}"
+        return None
     if kind == "open":
         value = q.key.split(":", 3)[3] if parts[1] != "table" else q.key.split(":", 3)[3]
         if parts[1] == "table":
@@ -747,32 +837,120 @@ def auto_fixes(model):
     return changes
 
 
+# ---------------------------------------------------------------- priorities
+
+def _state_pairs(questions, answers):
+    """The guard-overlap questions of each state: {state: [(question, key the answer was
+    written under or None, winner or None, loser or None)]}."""
+    states = {}
+    for q in questions:
+        if q.kind != "guard-overlap":
+            continue
+        state, pair = q.key.split(":", 1)[1].split("|", 1)
+        a, b = pair.split("+", 1)
+        written, answer = find_answer(answers, q)
+        choice = _choice(answer, q.options) if written is not None else None
+        winner, loser = (None, None) if not choice else (a, b) if choice == q.options[0] else (b, a)
+        states.setdefault(state, []).append((q, written, winner, loser))
+    return states
+
+
+def _order_events(order, wins, clashes):
+    """Add the events of `wins`, (winner, loser) pairs, to a state's priority line.
+
+    The line orders every event it names, so placing one event can decide a pair nobody
+    was asked about. An event is placed only when each clash it has with an event already
+    in the line follows from the line and the answers. No pair already in the line ever
+    changes places. Returns (the new line, the events whose answers contradict each
+    other or the line)."""
+    beats = {(a, b) for i, a in enumerate(order) for b in order[i + 1:]} | set(wins)
+    while True:
+        more = {(a, d) for a, b in beats for c, d in beats if b == c} - beats
+        if not more:
+            break
+        beats |= more
+    waiting = [e for e in dict.fromkeys(e for pair in wins for e in pair) if e not in order]
+    circular = {e for e in waiting if (e, e) in beats}
+    placed, progress = list(order), True
+    while progress:
+        progress = False
+        for e in waiting:
+            if e in placed or e in circular or any(
+                    frozenset((e, p)) in clashes and (e, p) not in beats and (p, e) not in beats
+                    for p in placed):
+                continue
+            beaten = [i for i, p in enumerate(placed) if (e, p) in beats]
+            placed.insert(min(beaten) if beaten else len(placed), e)
+            progress = True
+    in_line = [e for e in placed if e in order or any(
+        e in pair and pair[0] in placed and pair[1] in placed for pair in wins)]
+    return in_line, circular
+
+
+def settle_priorities(model, questions, answers, used, changes):
+    """Apply every answered guard-overlap question, one state at a time. Returns whether a
+    priority line changed, and a line for each answer that can't be applied yet."""
+    changed, waiting = False, []
+    for state, asked in _state_pairs(questions, answers).items():
+        wins = [(w, l) for _, _, w, l in asked if w]
+        order, line = model.priorities.get(state, ([], 0))
+        clashes = {frozenset(q.key.split("|", 1)[1].split("+", 1)) for q, _, _, _ in asked}
+        new, circular = _order_events(order, wins, clashes)
+        if new != order:
+            model.priorities[state] = (new, line)
+            changes.append(f"Priorities: in {state}, {' > '.join(new)}")
+            changed = True
+        for q, written, winner, loser in asked:
+            if not winner:
+                continue
+            if winner in circular or loser in circular:
+                waiting.append(f"{written}: the answers for {state} go round in a circle, or against "
+                               "its priority line, so they can't all hold")
+                continue
+            used.add(written)
+            if winner not in new or loser not in new:
+                waiting.append(f"{written}: a priority line would also decide a clash in {state} "
+                               "that nobody has answered; answer the open ones first")
+    return changed, waiting
+
+
 # ---------------------------------------------------------------- the loop
 
-def reconcile(sets, answers):
-    used = set()
+def reconcile(sets, answers, aliases=None):
+    used, not_applied = set(), set()
     model, merge_questions, changes = merge(sets, answers, used)
     for _ in range(MAX_ROUNDS):
         changes += auto_fixes(model)
         findings = reqcheck.check(model)
-        questions = model_questions(model, findings)
-        progressed = False
-        for q in questions:
+        questions = model_questions(model, findings, aliases)
+        progressed, _ = settle_priorities(model, questions, answers, used, changes)
+        for q in questions if not progressed else ():
             written, answer = find_answer(answers, q)
-            if written is not None and written not in used:
+            if written is not None and written not in used and q.kind != "guard-overlap":
                 change = apply_answer(model, q, answer)
                 used.add(written)
                 if change:
                     changes.append(change)
                     progressed = True
                     break  # the model changed: look again
+                not_applied.add(written)
         if not progressed:
             break
     findings = reqcheck.check(model)
-    questions = merge_questions + [q for q in model_questions(model, findings)
-                                   if find_answer(answers, q)[0] not in used]
-    unused = [k for k in answers if k not in used]
-    return Result(model, questions, changes, used, unused, findings)
+    questions = model_questions(model, findings, aliases)
+    _, waiting = settle_priorities(model, questions, answers, used, changes)
+    # An answer that changed nothing doesn't settle its question: it stays open.
+    questions = merge_questions + [q for q in questions
+                                   if find_answer(answers, q)[0] not in used - not_applied]
+    held = {w.split(": ", 1)[0] for w in waiting}
+    for q in questions:
+        written, answer = find_answer(answers, q)
+        if written is not None and written not in held:
+            held.add(written)
+            waiting.append(f"{written}: " + ("skipped" if _skipped(answer) else
+                                             f"'{answer}' isn't an answer to this question"))
+    unused = [k for k in answers if (k not in used or k in not_applied) and k not in held]
+    return Result(model, questions, changes, used, unused, findings, waiting)
 
 
 def load(paths):
@@ -938,6 +1116,8 @@ def render_report(result, notes=()):
     if result.questions:
         out += ["", "Open questions (answer as 'KEY = answer'):", ""]
         out += [q.as_text() for q in result.questions]
+    if result.waiting:
+        out += ["", "Answers not applied yet:"] + [f"  - {w}" for w in result.waiting]
     if result.unused:
         out += ["", "Answers not used (the question no longer arises):"]
         out += [f"  - {k}" for k in result.unused]
@@ -947,13 +1127,18 @@ def render_report(result, notes=()):
 
 # ---------------------------------------------------------------- command line
 
-def ask_loop(paths, answers_path, read=input, write=print):
+def ask_loop(paths, answers_path, read=input, write=print, aliases=None):
     """Ask each open question, save the answer, and go round again."""
     while True:
-        result = reconcile(load(paths), read_answers(answers_path))
+        result = reconcile(load(paths), read_answers(answers_path), aliases)
         asked = False
         for q in result.questions:
+            written, answer = find_answer(read_answers(answers_path), q)
+            if written is not None and _skipped(answer):
+                continue
             write(q.as_text())
+            if written is not None:
+                write(f"  '{answer}' isn't an answer to this question.")
             answer = read("  Answer (Enter to skip): ").strip()
             if answer:
                 append_answer(answers_path, q.key, answer)
@@ -965,7 +1150,8 @@ def ask_loop(paths, answers_path, read=input, write=print):
 
 def main(argv):
     paths, answers_path, out_path, render, ask = [], None, None, "report", False
-    question_paths = []
+    question_paths, glossary_path = [], None
+    require_exact, strict, limit = False, False, None
     i = 0
     while i < len(argv):
         arg = argv[i]
@@ -978,21 +1164,41 @@ def main(argv):
         elif arg == "--questions":
             question_paths.append(argv[i + 1])
             i += 2
+        elif arg == "--glossary":
+            glossary_path, i = argv[i + 1], i + 2
+        elif arg == "--require-exact":
+            require_exact, i = True, i + 1
+        elif arg == "--strict":
+            strict, i = True, i + 1
+        elif arg == "--max-ambiguity":
+            try:
+                limit = reqcheck.read_bits(argv[i + 1] if i + 1 < len(argv) else None)
+            except ValueError as e:
+                print(e, file=sys.stderr)
+                return 2
+            i += 2
         elif arg == "--ask":
             ask, i = True, i + 1
         else:
             paths.append(arg)
             i += 1
     if not paths:
-        print(__doc__.strip().splitlines()[2].strip())
+        print("Usage:\n" + __doc__.split("\n\n")[2])
         return 2
+    aliases = None
+    if glossary_path:
+        try:
+            aliases = read_glossary(glossary_path)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            return 2
     if ask:
         if not answers_path:
             print("--ask needs --answers FILE to save your answers in.")
             return 2
-        result = ask_loop(paths, answers_path)
+        result = ask_loop(paths, answers_path, aliases=aliases)
     else:
-        result = reconcile(load(paths), read_answers(answers_path))
+        result = reconcile(load(paths), read_answers(answers_path), aliases)
     notes = []
     for qpath in question_paths:
         notes += read_questions(qpath)
@@ -1014,7 +1220,20 @@ def main(argv):
         print(f"Unknown render '{render}'. Use one of: {', '.join(renders)}.")
         return 2
     sys.stdout.write(renders[render]())
-    return 0
+    if strict and limit is None:
+        limit = 0
+    failed = reqcheck.gate(result.model, result.findings, strict or require_exact, limit)
+    if strict:
+        errors = sum(1 for f in result.findings if f.severity == "error")
+        if result.questions:
+            failed.append(f"Not settled: {len(result.questions)} open question"
+                          f"{'s' if len(result.questions) > 1 else ''}, listed by --render questions.")
+        if errors:
+            failed.append(f"Not well formed: the checker finds {errors} error"
+                          f"{'s' if errors > 1 else ''} in the merged set.")
+    for line in failed:     # on stderr, so a rendered set can still be piped
+        print(line, file=sys.stderr)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tenet-spec"
+version = "0.4"
+description = "Tenet, a requirements language that people and coding agents read the same way: checker, reconciler and compiler"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Peter Ajemba" }]
+keywords = ["requirements engineering", "specification", "EARS", "acceptance tests", "coding agents"]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/peterajemba/tenet"
+
+[project.scripts]
+tenet = "tenet.cli:main"
+
+# The tools stay in their own folders, so that each script still runs by itself.
+# Installed, those folders become part of the tenet package.
+[tool.setuptools]
+packages = ["tenet", "tenet.notation", "tenet.reconciler", "tenet.compiler", "tenet.tools"]
+
+[tool.setuptools.package-data]
+tenet = ["AGENTS.md"]
+
+[tool.setuptools.package-dir]
+"tenet" = "tenet"
+"tenet.notation" = "notation"
+"tenet.reconciler" = "reconciler"
+"tenet.compiler" = "compiler"
+"tenet.tools" = "tools"

@@ -5,6 +5,7 @@ Run from the repository root:
     python -m unittest discover -s reconciler/tests -v
 """
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -101,7 +102,7 @@ class Merging(unittest.TestCase):
 
 class Questions(unittest.TestCase):
 
-    def test_overlap_same_trigger_different_response(self):
+    def test_overlap_same_condition_different_response(self):
         other = "WHEN the Gate is opened, the Robot shall finish the current move."
         result = run(HEADER + req(GOOD, "R1") + req(other, "R2"))
         self.assertIn("overlap:R1+R2", keys(result))
@@ -431,3 +432,290 @@ class BuilderQuestions(unittest.TestCase):
         self.assertIn("Decisions the set doesn't ask about:", text)
         self.assertIn("Builder answers that match the owner's: 2", text)
 
+
+
+class GlossaryOfAliases(unittest.TestCase):
+
+    GATE = req("WHEN the Gate is opened, the Robot shall Stop.", "R1")
+    DOOR = req("WHEN the Zone door opens, the Robot shall finish the move.", "R2")
+    FILE = "# one line per phrase\n\nthe Gate is opened: the Zone door opens, gate opens\n"
+
+    def overlap_questions(self, *texts, glossary=None):
+        aliases = reconcile.parse_glossary(glossary) if glossary else None
+        sets = [(f"set{n}.tenet", reqcheck.parse(HEADER + t)) for n, t in enumerate(texts, start=1)]
+        result = reconcile.reconcile(sets, {}, aliases)
+        return result, [q for q in result.questions if q.kind == "overlap"]
+
+    def test_aliased_conditions_meet_in_one_question(self):
+        _, asked = self.overlap_questions(self.GATE, self.DOOR, glossary=self.FILE)
+        self.assertEqual([q.key for q in asked], ["overlap:R1+R2"])
+        self.assertIn("The glossary file says their conditions mean the same.", asked[0].prompt)
+
+    def test_without_an_alias_they_stay_separate(self):
+        self.assertEqual(self.overlap_questions(self.GATE, self.DOOR)[1], [])
+        other = "the Gate is opened: the hatch opens\n"
+        self.assertEqual(self.overlap_questions(self.GATE, self.DOOR, glossary=other)[1], [])
+
+    def test_same_wording_needs_no_note_about_the_glossary(self):
+        again = req("WHEN the Gate is opened, the Robot shall finish the move.", "R2")
+        _, asked = self.overlap_questions(self.GATE, again, glossary=self.FILE)
+        self.assertNotIn("glossary file", asked[0].prompt)
+
+    def test_aliased_responses_are_the_same_response(self):
+        halt = req("WHEN the Zone door opens, the Robot shall halt.", "R2")
+        self.assertEqual(len(self.overlap_questions(self.GATE, halt, glossary=self.FILE)[1]), 1)
+        both = self.FILE + "Stop: halt\n"
+        self.assertEqual(self.overlap_questions(self.GATE, halt, glossary=both)[1], [])
+
+    def test_wording_is_kept_everywhere(self):
+        result, asked = self.overlap_questions(self.GATE, self.DOOR, glossary=self.FILE)
+        for text in ("WHEN the Gate is opened, the Robot shall Stop.",
+                     "WHEN the Zone door opens, the Robot shall finish the move."):
+            self.assertIn(text, asked[0].prompt)
+            self.assertIn(text, reconcile.render_notation(result.model))
+
+    def test_longest_phrase_is_replaced_once(self):
+        aliases = reconcile.parse_glossary("main gate: gate\nshut: main gate closed\n")
+        self.assertEqual(reconcile._canonical("gate opens", aliases), "main gate opens")
+        self.assertEqual(reconcile._canonical("main gate opens", aliases), "main gate opens")
+        self.assertEqual(reconcile._canonical("main gate closed", aliases), "shut")
+        self.assertEqual(reconcile._canonical("gateway opens, sub-gate opens", aliases),
+                         "gateway opens, sub-gate opens")
+
+    def test_two_lines_may_add_to_one_phrase(self):
+        aliases = reconcile.parse_glossary("Gate: door\nthe gate: hatch, door, gate\n")
+        self.assertEqual(aliases, {"gate": "gate", "door": "gate", "hatch": "gate"})
+
+    def test_conflicts_name_the_line(self):
+        cases = (("Gate: door\n\nLid: hatch, the Door\n", "line 3: 'door'", "line 1"),
+                 ("Gate: door\nLid: gate\n", "line 2: 'gate'", "line 1"),
+                 ("Gate: lid\nLid: hatch\n", "line 1: 'lid'", "line 2"))
+        for text, where, other in cases:
+            with self.assertRaises(ValueError) as caught:
+                reconcile.parse_glossary(text)
+            self.assertIn(where, str(caught.exception))
+            self.assertIn(other, str(caught.exception))
+
+    def test_unreadable_lines_name_the_line(self):
+        for text in ("Gate door\n", "Gate:\n", ": door\n", "Gate: the, door\n"):
+            with self.assertRaises(ValueError) as caught:
+                reconcile.parse_glossary("# aliases\n" + text)
+            self.assertIn("line 2", str(caught.exception))
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name, text in (("a.tenet", HEADER + self.GATE), ("b.tenet", HEADER + self.DOOR),
+                               ("good.txt", self.FILE), ("bad.txt", "Gate: door\nLid: door\n")):
+                paths.append(os.path.join(tmp, name))
+                with open(paths[-1], "w", encoding="utf-8") as f:
+                    f.write(text)
+            tool = [sys.executable, os.path.join(RECONCILER, "reconcile.py"), *paths[:2],
+                    "--render", "questions", "--glossary"]
+            good = subprocess.run([*tool, paths[2]], capture_output=True, text=True)
+            self.assertEqual(good.returncode, 0, good.stderr)
+            self.assertIn("[overlap:R1+R2]", good.stdout)
+            bad = subprocess.run([*tool, paths[3]], capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("bad.txt, line 2", bad.stderr)
+
+    def test_ask_loop_uses_the_aliases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name, text in (("a.tenet", HEADER + self.GATE), ("b.tenet", HEADER + self.DOOR)):
+                paths.append(os.path.join(tmp, name))
+                with open(paths[-1], "w", encoding="utf-8") as f:
+                    f.write(text)
+            shown = []
+            reconcile.ask_loop(paths, os.path.join(tmp, "answers.txt"), read=lambda _: "",
+                               write=shown.append, aliases=reconcile.parse_glossary(self.FILE))
+            self.assertTrue(any("[overlap:R1+R2]" in s for s in shown))
+
+
+class LimitsForABuild(unittest.TestCase):
+
+    GUARD_EXAMPLES = os.path.join(os.path.dirname(RECONCILER), "notation", "examples")
+
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, os.path.join(RECONCILER, "reconcile.py"), *args],
+                              capture_output=True, text=True)
+
+    def test_exit_code_stays_zero_without_a_limit(self):
+        self.assertEqual(self.run_cli(*example_paths()).returncode, 0)
+
+    def test_open_bits_in_the_merged_set_fail_the_limit(self):
+        path = os.path.join(self.GUARD_EXAMPLES, "robot_guards.tenet")
+        self.assertEqual(self.run_cli(path, "--max-ambiguity", "2").returncode, 0)
+        result = self.run_cli(path, "--max-ambiguity", "1", "--render", "notation")
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue(result.stdout.startswith("Tenet: "))
+        self.assertIn("Too ambiguous: 2.00 bits left open", result.stderr)
+
+    def test_strict_fails_on_open_questions_too(self):
+        path = os.path.join(self.GUARD_EXAMPLES, "robot_guards.tenet")
+        result = self.run_cli(path, "--strict", "--max-ambiguity", "2")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Not settled: 2 open questions", result.stderr)
+        self.assertIn("Not well formed: the checker finds 2 errors", result.stderr)
+
+    def test_strict_passes_a_settled_set(self):
+        path = os.path.join(self.GUARD_EXAMPLES, "robot_guards_settled.tenet")
+        result = self.run_cli(path, "--strict")
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+    def test_a_bad_limit_is_refused(self):
+        self.assertEqual(self.run_cli(*example_paths(), "--max-ambiguity", "some").returncode, 2)
+        self.assertEqual(self.run_cli(*example_paths(), "--max-ambiguity").returncode, 2)
+
+
+class OpenValueInAnInputRule(unittest.TestCase):
+
+    RULES = """Tenet: 0.4
+System: Robot
+Inputs: a, b
+Input rules:
+  not (a and b) | source: [who: safety?] | why: one switch
+"""
+
+    def test_it_is_asked_and_settled(self):
+        # In 0.4, answering this question stopped the reconciler with an error.
+        self.assertEqual(keys(run(self.RULES)), ["open:input-rule:who: safety?"])
+        result = run(self.RULES, answers={"open:input-rule:who: safety?": "site safety officer"})
+        self.assertEqual(result.questions, [])
+        self.assertIn("not (a and b) | source: site safety officer | why: one switch",
+                      reconcile.render_notation(result.model))
+
+
+THREE = """Tenet: 0.4
+System: Robot
+
+States: Moving, Stopped, Docking
+Events: Gate opens, Battery low, Alarm rings
+Inputs: gate, battery, alarm
+
+Guards:
+  Gate opens: gate
+  Battery low: battery
+  Alarm rings: alarm
+PRIORITIES
+State table:
+  Moving | Gate opens | Stopped |
+  Moving | Battery low | Docking |
+  Moving | Alarm rings | Same |
+  Stopped | Gate opens | Same |
+  Stopped | Battery low | Same |
+  Stopped | Alarm rings | Same |
+  Docking | Gate opens | Same |
+  Docking | Battery low | Same |
+  Docking | Alarm rings | Same |
+"""
+GATE_BATTERY = "guard-overlap:Moving|Gate opens+Battery low"
+GATE_ALARM = "guard-overlap:Moving|Gate opens+Alarm rings"
+BATTERY_ALARM = "guard-overlap:Moving|Battery low+Alarm rings"
+
+
+class AnswersKeepThePriorityLine(unittest.TestCase):
+
+    def order(self, line, answers):
+        text = THREE.replace("PRIORITIES", f"\nPriorities:\n  Moving: {line}\n" if line else "")
+        result = run(text, answers=answers)
+        return result, " > ".join(result.model.priorities.get("Moving", ([], 0))[0])
+
+    def test_an_answer_never_reverses_the_line(self):
+        # In 0.4 this came out as Battery low > Gate opens > Alarm rings.
+        result, order = self.order("Gate opens > Battery low", {GATE_ALARM: "Gate opens wins",
+                                                                 BATTERY_ALARM: "Battery low wins"})
+        self.assertEqual(order, "Gate opens > Battery low > Alarm rings")
+        self.assertEqual((result.unused, result.waiting), ([], []))
+
+    def test_every_answer_counts(self):
+        _, order = self.order("Gate opens > Battery low", {BATTERY_ALARM: "Alarm rings wins",
+                                                            GATE_ALARM: "Alarm rings wins"})
+        self.assertEqual(order, "Alarm rings > Gate opens > Battery low")
+
+    def test_an_answer_waits_when_it_would_decide_another_question(self):
+        # In 0.4 this put Gate opens before Alarm rings, which nobody had said.
+        result, order = self.order("Gate opens > Battery low", {BATTERY_ALARM: "Alarm rings wins"})
+        self.assertEqual(order, "Gate opens > Battery low")
+        self.assertIn(GATE_ALARM, keys(result))
+        self.assertNotIn(BATTERY_ALARM, keys(result))
+        self.assertIn("answer the open ones first", result.waiting[0])
+        self.assertIn("Answers not applied yet:", reconcile.render_report(result))
+
+    def test_what_follows_from_the_line_needs_no_answer(self):
+        # Alarm rings beats Gate opens, which beats Battery low.
+        result, order = self.order("Gate opens > Battery low", {GATE_ALARM: "Alarm rings wins"})
+        self.assertEqual(order, "Alarm rings > Gate opens > Battery low")
+        self.assertNotIn(BATTERY_ALARM, keys(result))
+
+    def test_answers_that_go_round_in_a_circle_stay_open(self):
+        result, order = self.order("", {GATE_BATTERY: "Gate opens wins", BATTERY_ALARM: "Battery low wins",
+                                        GATE_ALARM: "Alarm rings wins"})
+        self.assertEqual(order, "")
+        self.assertIn(GATE_BATTERY, keys(result))
+        self.assertIn("go round in a circle", result.waiting[0])
+
+    def test_random_lines_and_answers(self):
+        import itertools
+        import random
+        rnd = random.Random(3)
+        events = "ABCDE"
+        for _ in range(2000):
+            line = rnd.sample(events, rnd.choice([0, 2, 3, 4]))
+            free = [p for p in itertools.combinations(events, 2) if not set(p) <= set(line)]
+            clashes = {frozenset(p) for p in free if rnd.random() < 0.7}
+            wins = [tuple(rnd.sample(sorted(c), 2)) for c in clashes if rnd.random() < 0.6]
+            new, circular = reconcile._order_events(line, wins, clashes)
+            self.assertEqual([e for e in new if e in line], line)
+            at = {e: i for i, e in enumerate(new)}
+            known = {(a, b) for i, a in enumerate(line) for b in line[i + 1:]} | set(wins)
+            for _ in events:
+                known |= {(a, d) for a, b in known for c, d in known if b == c}
+            for a, b in wins:
+                if a in at and b in at:
+                    self.assertLess(at[a], at[b])
+            for pair in clashes:
+                if pair <= set(new):
+                    a, b = sorted(pair, key=at.get)
+                    self.assertIn((a, b), known)
+
+
+class AnswersThatSettleNothing(unittest.TestCase):
+
+    def test_the_question_stays_open_and_the_report_says_why(self):
+        # In 0.4 each of these made its question disappear.
+        sets = reconcile.load(example_paths())
+        plain = len(reconcile.reconcile(sets, {}).questions)
+        for key, answer, why in (("overlap:R12+R4", "maybe later", "isn't an answer"),
+                                 ("table:R5", "no idea", "isn't an answer"),
+                                 ("cell:Stopped|Power returns", "skip", "skipped"),
+                                 ("glossary:Robot", "skip", "skipped")):
+            result = reconcile.reconcile(reconcile.load(example_paths()), {key: answer})
+            self.assertEqual(len(result.questions), plain, key)
+            self.assertIn(key, keys(result))
+            self.assertEqual(result.unused, [])
+            self.assertIn(why, result.waiting[0])
+
+    def test_same_id_and_duplicate_need_an_option(self):
+        a, b = HEADER + req(GOOD), HEADER + req("WHEN the Gate is opened, the Robot shall wait.")
+        self.assertIn("same-id:R1:2", keys(run(a, b, answers={"same-id:R1:2": "whichever"})))
+        b = HEADER + req(GOOD, rid="R2")
+        self.assertIn("duplicate:R1+R2", keys(run(a, b, answers={"duplicate:R1+R2": "R7"})))
+
+    def test_guard_overlap_needs_an_option(self):
+        result = run(GUARDED, answers={KEY_MOVING: "the safe one", KEY_DOCKING: "1"})
+        self.assertIn(KEY_MOVING, keys(result))
+        self.assertNotIn(KEY_DOCKING, keys(result))
+        self.assertIn("isn't an answer", result.waiting[0])
+
+    def test_ask_loop_asks_again_but_leaves_a_skipped_question(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "a.tenet")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(GUARDED)
+            replies = iter(["skip", "the safe one", "1", "skip"])   # way-out, Moving twice, Docking
+            shown = []
+            result = reconcile.ask_loop([path], os.path.join(tmp, "answers.txt"),
+                                        read=lambda _: next(replies), write=shown.append)
+        self.assertIn("  'the safe one' isn't an answer to this question.", shown)
+        self.assertEqual(keys(result), ["way-out:Stopped", KEY_DOCKING])

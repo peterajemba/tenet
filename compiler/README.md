@@ -7,9 +7,12 @@ compiler. Turning the tests into working code is a later step.
 Like a compiler, it checks before it builds. If the notation checker finds an
 error, it stops and lists the errors. `--force` builds anyway.
 
+Once the `tenet` command is installed (see the top README), `tenet compile` runs this
+script: type it wherever this page says `python compiler/reqcompile.py`.
+
 ## Try it
 
-```
+```bash
 python compiler/reqcompile.py compiler/examples/gate_robot.tenet --out my_build
 python -m unittest discover -s my_build
 ```
@@ -21,7 +24,7 @@ system does what the requirements say.
 `compiler/examples/build/` shows the same build after a person wrote the
 steps against `robot_sim.py`, a tiny invented robot. There, all 11 tests pass:
 
-```
+```bash
 python -m unittest discover -s compiler/examples/build
 python tools/trace_check.py compiler/examples/gate_robot.tenet compiler/examples/build --run
 ```
@@ -53,13 +56,13 @@ python tools/trace_check.py compiler/examples/gate_robot.tenet compiler/examples
 
 ## From the reconciler to tests
 
-```
+```bash
 python reconciler/reconcile.py A.tenet B.tenet --answers answers.txt --out merged.tenet
 python compiler/reqcompile.py merged.tenet --out build
 ```
 
 ## Tests
 
-```
+```bash
 python -m unittest discover -s compiler/tests -v
 ```

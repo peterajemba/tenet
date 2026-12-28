@@ -9,6 +9,9 @@ This guide takes about 15 minutes. You'll write three requirements for an
 invented smart door lock, check them, and turn them into acceptance tests.
 The full rules are in `notation/SPEC.md`.
 
+The commands start with `tenet`. Get it with `pip install .` in a copy of the
+repository, or type `python -m tenet` in its place there.
+
 ## Why Tenet
 
 A person reading a vague requirement fills the gaps with what they think you
@@ -39,8 +42,8 @@ Pattern: Event
 Risk: Medium
 ```
 
-```
-python notation/reqcheck.py draft.tenet
+```bash
+tenet req check draft.tenet
 ```
 
 ```text
@@ -67,15 +70,17 @@ Risk: Medium
 Verify: Test: enter a correct Code; the Lock unlocks within 1 second.
 ```
 
-- **WHEN** marks the trigger. The five patterns (Always, WHEN, WHILE, IF and
+- **WHEN** marks the condition, and the words after "shall" are the response.
+  Together they are one behavior. The five patterns (Always, WHEN, WHILE, IF and
   THEN, WHERE) come from EARS, published by Alistair Mavin and colleagues in
   2009.
 - **One "shall"** per requirement. Two responses are two requirements.
 - **A number with a unit** replaces "quickly".
 - **[Brackets]** mark a value nobody has settled yet. The checker lists each
   one as a question for the owner, so open decisions can't hide.
-- **Verify** names the check that shows the requirement holds. Every tenet
-  needs one, whatever its risk.
+- **Verify** says how to show that the built system does this, by a test or an
+  inspection. The checker checks the text; Verify is about the system. Every
+  tenet needs one, whatever its risk.
 - **Risk** sets which other fields you need. Low needs ID, Text, Pattern,
   Risk and Verify. Medium adds Source. High adds Why, and a state table row or a
   reason it needs none.
@@ -84,8 +89,8 @@ Verify: Test: enter a correct Code; the Lock unlocks within 1 second.
 
 `docs/examples/first_set.tenet` holds three requirements at three risk levels:
 
-```
-python notation/reqcheck.py docs/examples/first_set.tenet
+```bash
+tenet req check docs/examples/first_set.tenet
 ```
 
 ```text
@@ -102,17 +107,24 @@ When two groups write requirements for the same system, the reconciler merges
 their sets, turns clashes and gaps into questions, and folds your answers back
 in:
 
-```
-python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --render questions
-python reconciler/reconcile.py reconciler/examples/safety_workshop.tenet reconciler/examples/product_workshop.tenet --answers reconciler/examples/answers.txt --out merged.tenet
+```bash
+tenet reconcile \
+  reconciler/examples/safety_workshop.tenet \
+  reconciler/examples/product_workshop.tenet \
+  --render questions
+tenet reconcile \
+  reconciler/examples/safety_workshop.tenet \
+  reconciler/examples/product_workshop.tenet \
+  --answers reconciler/examples/answers.txt \
+  --out merged.tenet
 ```
 
 It can also render a set as plain text or as a state diagram.
 
 ## 5. Turn requirements into tests
 
-```
-python compiler/reqcompile.py docs/examples/first_set.tenet --out build
+```bash
+tenet compile docs/examples/first_set.tenet --out build
 ```
 
 The compiler writes one acceptance test per requirement, a steps file for a

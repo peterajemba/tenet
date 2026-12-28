@@ -1,0 +1,55 @@
+# Invented subscription service: notes from the product team.
+# Every system, person and number here is made up for teaching.
+
+Tenet: 0.4
+System: Billing service, Account page
+
+Glossary:
+  Subscription: one Customer's paid plan.
+  Customer: the person who pays for a Subscription.
+  Payment: one attempt to charge a Customer's card for a Subscription.
+  Past due: the state of a Subscription whose last Payment failed.
+  Suspended: the state of a Subscription that is hidden from the Customer.
+  Cancelled: the state of a Subscription that has ended.
+
+States: Active, Past due, Suspended, Cancelled
+Events: Payment succeeds, Payment fails, Retries used up, Customer cancels, Customer resubscribes
+
+Inputs: cancel_asked, resubscribe_asked
+
+Input rules:
+  not (cancel_asked and resubscribe_asked) | source: [who owns the Account page?] | why: the page shows one button at a time
+
+State table:
+  Past due | Customer cancels | [end now, or at the end of the paid month?] |
+  Cancelled | Customer resubscribes | Active | R22
+
+ID: R20
+Text: WHEN a card is declined, the Billing service shall leave the Subscription
+  Active for 7 days.
+Pattern: Event
+Source: product manager
+Risk: Medium
+Verify: Test: decline a card; the Subscription is still Active 6 days later.
+
+ID: R5
+Text: WHEN the Customer cancels, the Billing service shall keep the Subscription
+  Active until the end of the paid month.
+Pattern: Event
+Source: product manager
+Why: The Customer has paid for the month.
+Risk: High
+Verify: Test: cancel on day 10 of a paid month; the Subscription ends on its last day.
+
+ID: R21
+Text: The Account page shall load quickly and show the date of the next Payment.
+Pattern: Always
+Risk: Low
+
+ID: R22
+Text: WHEN a Customer resubscribes, the Billing service shall make the
+  Subscription Active with the Plan it had before.
+Pattern: Event
+Source: product manager
+Risk: Medium
+Verify: Test: resubscribe a Cancelled Subscription; it has its earlier Plan.

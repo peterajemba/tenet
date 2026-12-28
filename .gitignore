@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
+/.tenet/
 tmp_build/
+/build/
+*.egg-info/
