@@ -13,7 +13,7 @@ A standalone prototype experiment separate from the rest of the Tenet repo. It t
 - `renderer/`: turns a rules file (and optional design file) into an interactive HTML graph.
   - `render.py`: runs checks, computes layout, and writes the page.
   - `template.html`: styling and interaction for the generated page.
-  - `fonts/`: bundled Inter and Space Grotesk `.woff2` files embedded in the HTML.
+  - `fonts/`: bundled Inter and Space Grotesk `.woff2` files embedded in the HTML, with their licenses (SIL Open Font License 1.1).
 
 ## Rendering the example
 

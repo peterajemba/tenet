@@ -225,6 +225,7 @@ The most useful contributions are example sets for new domains (sign-in and retr
 
 - **Code:** MIT License, see [`LICENSE`](LICENSE).
 - **Specification and guide** (`notation/SPEC.md`, `docs/GUIDE.md`): Creative Commons Attribution 4.0 (CC BY 4.0), see [`LICENSE-SPEC.md`](LICENSE-SPEC.md).
+- **Fonts** (`designer/renderer/fonts/`): Inter and Space Grotesk, by their own authors, under the SIL Open Font License 1.1, see [their license files](designer/renderer/fonts/README.md).
 
 **Can my company use this?** Yes. You can use Tenet commercially, and your own `.tenet` files stay yours: nothing in either license reaches them. Credit the specification only when you share or adapt `SPEC.md` or `GUIDE.md`.
 
