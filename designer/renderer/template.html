@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>/*FONTS*/</style>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);
+--card:light-dark(#ffffff,#0b3040);--mute:light-dark(#4d6b77,#93b8c4);
+--rul:light-dark(#06222e,#dff1f7);--rulink:light-dark(#dff1f7,#06222e);
+--row:light-dark(#163f50,#c3e2ec);--rule:light-dark(#b9d9e4,#1d4a5c);
+--hot:#ff2e7e;--ok:#1fbf8f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column}
+header{padding:14px 20px 10px;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
+h1{font:600 clamp(24px,3vw,34px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0}
+header p{margin:0;color:var(--mute);font-size:15px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0;border-top:1px solid var(--rule)}
+#wrap{position:relative;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto}
+svg{display:block;width:100%;height:100%;font-family:Inter,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+svg.grab{cursor:grabbing}
+aside{background:var(--card);border-left:1px solid var(--rule);overflow:auto;padding:18px 20px 28px}
+.tools{position:absolute;top:12px;right:12px;display:flex;gap:6px}
+.tools button{font:600 16px Inter,sans-serif;min-width:44px;height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
+.tools button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:2px 22px;border-top:1px solid var(--rule);padding:8px 20px;font-size:13px;line-height:1.7}
+.legend i{display:inline-block;width:30px;vertical-align:middle;margin-right:8px;border-top:2px solid var(--ink)}
+.legend i.p{border-top:1.5px dashed var(--mute)}
+.legend .m{color:var(--mute)}
+.probs{margin:0 20px 10px;padding:8px 14px;border:2px solid var(--hot);border-radius:8px;background:var(--card);font-size:14px}
+.probs summary{font-weight:600;cursor:pointer}
+.probs ul{margin:6px 0 0;padding-left:18px}
+@media(max-width:860px){main{grid-template-columns:1fr;grid-template-rows:70vh auto}aside{border-left:0;border-top:1px solid var(--rule)}html,body{height:auto}}
+
+/* design overlay */
+.view{display:flex;gap:8px;align-items:baseline;font-size:15px;color:var(--mute)}
+.view[hidden]{display:none}
+.view select{font:600 15px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:6px 10px;min-height:40px}
+.view select:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.t.ans .v{fill:var(--ink);font-weight:600}
+.t.noans rect{stroke:var(--mute);stroke-dasharray:5 4}
+.t.noans .v{font-style:italic}
+.r.skip>rect,.r.skip .o rect{opacity:.35}
+.r.skip .o .tag{fill:var(--rulink);opacity:.8}
+.r .st{fill:var(--ok);font-size:12px;font-weight:600;paint-order:stroke fill;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.r.dev .st{fill:var(--hot)}
+.r.skip .st,.r.wait .st{fill:var(--mute)}
+.o.sel rect{fill:var(--ok)}
+.o.sel text{fill:#06222e;font-weight:600}
+.o.rd rect{stroke:var(--ok);stroke-width:2;stroke-dasharray:4 3}
+.o.out>text:first-of-type{text-decoration:line-through}
+.legend i.k{border-top:8px solid var(--ok);border-radius:2px}
+.legend i.r{border-top:2px dashed var(--ok)}
+.ev{display:block;font-size:14px;margin-top:4px}
+
+/* graph */
+.band rect{fill:var(--card);fill-opacity:.45;stroke:var(--rule);stroke-width:1.5}
+.band .ln{fill:var(--mute);font:600 13px "Space Grotesk",sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.band .ab{fill:var(--mute);font-size:12.5px}
+.t rect{fill:var(--card);stroke:var(--ink);stroke-width:1.5}
+.t .n{fill:var(--ink);font:600 14px "Space Grotesk",sans-serif}
+.t .v{fill:var(--mute);font-size:12.5px}
+.r>rect{fill:var(--rul)}
+.r>.n{fill:var(--rulink);font:600 15px "Space Grotesk",sans-serif}
+.o rect{fill:var(--row)}
+.o text{fill:var(--rulink);font-size:13px}
+.o .tag{fill:var(--hot);font-weight:600;font-size:12px}
+.edge .ln{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:5 4;marker-end:url(#am)}
+.edge.gate .ln{stroke:var(--ink);stroke-width:2;stroke-dasharray:none;marker-end:url(#ai)}
+.edge .hit{fill:none;stroke:transparent;stroke-width:14}
+[data-id]{cursor:pointer;transition:opacity .15s}
+.dim{opacity:.18}
+.edge.on .ln{stroke:var(--hot);marker-end:url(#ah)}
+.t.on rect{stroke:var(--hot);stroke-width:2.5}
+.r.on>rect{stroke:var(--hot);stroke-width:3}
+.o.on rect{fill:var(--hot)}
+.o.on text,.o.on .tag{fill:#fff}
+.cur.t rect,.cur.r>rect{stroke-width:4}
+.edge.cur .ln{stroke-width:3.5}
+[data-id]:focus{outline:none}
+[data-id]:focus-visible rect{stroke:var(--hot);stroke-width:3}
+@media(prefers-reduced-motion:reduce){[data-id]{transition:none}}
+
+/* panel */
+.top{padding-bottom:6px}
+.kind{font-size:13px;color:var(--mute);margin:0 0 4px}
+aside h2{font:600 24px/1.1 "Space Grotesk",sans-serif;margin:0 0 10px;overflow-wrap:anywhere}
+aside section{border-top:1px solid var(--rule);padding:12px 0 6px}
+aside h3{font:600 13px Inter,sans-serif;color:var(--mute);margin:0 0 6px}
+aside p{margin:0 0 8px}
+.q{font-size:17px}
+aside ul{list-style:none;margin:0;padding:0}
+aside li{padding:0 0 12px;font-size:15px}
+aside li.hl,aside li.rel{background:var(--bg);border-left:4px solid var(--hot);margin:0 -10px 10px;padding:8px 10px 8px 12px;border-radius:0 6px 6px 0}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--bg);font-size:14px;margin:0 4px 4px 0}
+.go{font:inherit;font-weight:600;color:var(--ink);background:none;border:0;padding:0;border-bottom:2px solid var(--hot);cursor:pointer;overflow-wrap:anywhere}
+.go.on{background:rgba(255,46,126,.16);border-radius:3px 3px 0 0}
+.go:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.val{font-weight:600}
+.tg{color:var(--hot);font-weight:600}
+.ab{display:block;margin-top:2px}
+.wh{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+</style>
+</head>
+<body>
+<header>
+<h1>{{TITLE}}</h1>
+<p>Traits are out of our control. Rules are in it.</p>
+<label class="view" id="viewbox" hidden>Showing <select id="view"></select></label>
+</header>
+<div id="probs"></div>
+<main>
+<div id="wrap">
+<svg id="g" role="img" aria-label="Traits on the left feed rules to their right."></svg>
+<div class="tools">
+<button id="zin" aria-label="Zoom in">+</button>
+<button id="zout" aria-label="Zoom out">−</button>
+<button id="zfit">Fit</button>
+</div>
+<div class="legend">
+<div><i></i>applies when: the rule applies only for some of its values</div>
+<div><i class="p"></i>selects or limits: an option's when or possible_when reads it</div>
+<div id="deslegend" hidden><i class="k"></i>the system's decision · <i class="r"></i>the rules' decision, where it differs</div>
+<div class="m">Scroll or pinch to zoom · drag to move</div>
+</div>
+</div>
+<aside id="panel" aria-live="polite"></aside>
+</main>
+<script>
+{
+const DATA=/*DATA*/null;
+const T=DATA.traits,R=DATA.rules,EL=DATA.edges,AB=DATA.about||{},LV=DATA.levels||{};
+const about=(rule,o)=>(AB[rule]||{})[o]||"";
+const N={};for(const n of DATA.nodes)N[n.id]=n;
+const E={};for(const e of EL)E[e.id]=e;
+const HD=38,RH=22;
+const arr=v=>Array.isArray(v)?v:[v];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const nid=name=>T[name]?"t:"+name:"r:"+name;
+const isCond=w=>w&&typeof w==="object";
+
+/* problems from the checks */
+if(DATA.problems.length)document.getElementById("probs").innerHTML=`<details class="probs"><summary>The checks found ${DATA.problems.length} problem${DATA.problems.length>1?"s":""}</summary><ul>${DATA.problems.map(p=>`<li>${esc(p)}</li>`).join("")}</ul></details>`;
+
+/* draw */
+const g=document.getElementById("g");
+let s=`<defs>${[["am","var(--mute)"],["ai","var(--ink)"],["ah","var(--hot)"]].map(([i,c])=>`<marker id="${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:${c}"/></marker>`).join("")}</defs>`;
+s+=EL.map(e=>`<g class="edge ${e.gate?"gate":"select"}" data-id="${esc(e.id)}" tabindex="0" role="button" aria-label="${esc(e.src)} to ${esc(e.dst)}"><path class="hit" d="${e.path}"/><path class="ln" d="${e.path}"/></g>`).join("");
+s+=DATA.nodes.filter(n=>n.kind==="t").map(n=>`<g class="t" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="Trait ${esc(n.name)}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="22"/><text class="n" x="${n.x+18}" y="${n.y+19}">${esc(n.name)}</text><text class="v" x="${n.x+18}" y="${n.y+35}">${esc(T[n.name].values.join(" · "))}</text></g>`).join("");
+s+=DATA.nodes.filter(n=>n.kind==="r").map(n=>{const k=n.name;
+ const rows=Object.entries(R[k].options).map(([o,w],i)=>{const y=n.y+HD+i*RH,tag=w==="ask"?"ask":w==="otherwise"?"default":"";
+  return `<g class="o" data-id="o:${esc(k)}.${esc(o)}" tabindex="0" role="button" aria-label="Option ${esc(o)}">${about(k,o)?`<title>${esc(about(k,o))}</title>`:""}<rect x="${n.x+8}" y="${y}" width="${n.w-16}" height="${RH-3}" rx="4"/><text x="${n.x+16}" y="${y+14}">${esc(o)}</text><text class="tag" x="${n.x+n.w-16}" y="${y+14}" text-anchor="end" data-base="${tag}">${tag}</text></g>`}).join("");
+ return `<g class="r" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="Rule ${esc(k)}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/><text class="n" x="${n.x+14}" y="${n.y+25}">${esc(k)}</text><text class="st" x="${n.x+n.w-4}" y="${n.y-6}" text-anchor="end"></text>${rows}</g>`}).join("");
+s=(DATA.bands||[]).map(b=>`<g class="band"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="12"/><text class="ln" x="${b.x+14}" y="${b.y+20}">${esc(b.name)}</text>${b.about?`<text class="ab" x="${b.x+14+b.name.length*10+14}" y="${b.y+20}">${esc(b.about)}</text>`:""}</g>`).join("")+s;
+g.innerHTML=s;
+/* values that do not fit their pill end in an ellipsis */
+function trimValues(){for(const t of g.querySelectorAll(".t .v")){const max=N[t.parentNode.dataset.id].w-44,full=t.dataset.full||(t.dataset.full=t.textContent);let txt=full;t.textContent=full;while(txt.length>1&&t.getComputedTextLength()>max){txt=txt.slice(0,-1);t.textContent=txt.trimEnd()+"…"}}}
+trimValues();document.fonts&&document.fonts.ready.then(trimValues);
+
+/* one system's traits and decisions, one view per lower-level entry */
+const DES=DATA.design;let V=null;
+const traitOf=t=>V&&V.traits[t],decOf=k=>V&&V.decisions[k],stOf=k=>V&&V.status[k];
+function applyView(){
+ for(const el of g.querySelectorAll(".t")){const t=el.dataset.id.slice(2),a=traitOf(t),v=el.querySelector(".v");
+  el.classList.toggle("ans",!!a);el.classList.toggle("noans",!!V&&!a);
+  v.dataset.full=V?(a?`${a.value} · ${a.by||"?"}`:"not recorded"):T[t].values.join(" · ")}
+ for(const el of g.querySelectorAll(".r")){const k=el.dataset.id.slice(2),st=stOf(k),dec=decOf(k);
+  const skip=st&&st.state==="skipped",wait=st&&st.state==="waiting",dev=!!(dec&&dec.deviation&&!skip);
+  el.classList.toggle("skip",!!skip);el.classList.toggle("wait",!!wait);el.classList.toggle("dev",dev);
+  el.querySelector(".st").textContent=!V?"":skip?"skipped":dev?"deviation":dec&&st&&!st.rules?"a person's decision":dec?"decided":wait?"waiting":st&&st.state==="open"?"no decision":"";
+  for(const o of el.querySelectorAll(".o")){const name=o.dataset.id.slice(k.length+3),tg=o.querySelector(".tag");
+   const isSel=!skip&&!!dec&&dec.option===name,isRd=!skip&&!!st&&st.rules===name&&!isSel,out=!skip&&!!st&&(st.ruled_out||[]).includes(name);
+   o.classList.toggle("sel",isSel);o.classList.toggle("rd",isRd);o.classList.toggle("out",out);
+   tg.textContent=isRd?"rules' decision":out?"ruled out":tg.dataset.base}}
+ trimValues();
+}
+if(DES){const box=document.getElementById("viewbox"),sl=document.getElementById("view");
+ sl.innerHTML=DES.views.map((v,i)=>`<option value="${i}">${esc(v.name)}${v.items&&v.items.length>1?` (${v.items.length} ${esc(v.level||"item")}s)`:""}</option>`).join("")+`<option value="-1">the rules only</option>`;
+ box.hidden=false;document.getElementById("deslegend").hidden=false;V=DES.views[0];
+ sl.addEventListener("change",()=>{const i=+sl.value;V=i<0?null:DES.views[i];applyView();paint()});
+ applyView()}
+
+/* what each thing is associated with */
+function related(id){
+ const r=new Set([id]),kind=id[0],rest=id.slice(2);
+ const srcOpts=e=>{if(R[e.src])for(const v of[...(e.gate||[]),...e.selects.flatMap(p=>p.v)])r.add("o:"+e.src+"."+v)};
+ const optsUsing=(name,rule)=>{for(const[o,w]of Object.entries(R[rule].options)){const p=(R[rule].possible_when||{})[o];if(isCond(w)&&name in w||p&&name in p)r.add("o:"+rule+"."+o)}};
+ if(kind==="t"){for(const e of EL)if(e.src===rest&&T[rest]){r.add(e.id);r.add("r:"+e.dst);optsUsing(rest,e.dst)}}
+ if(kind==="r"){for(const e of EL){
+  if(e.dst===rest){r.add(e.id);r.add(nid(e.src));srcOpts(e)}
+  if(e.src===rest&&R[rest]){r.add(e.id);r.add("r:"+e.dst);optsUsing(rest,e.dst)}}}
+ if(kind==="e"){const e=E[id];r.add(nid(e.src));r.add("r:"+e.dst);optsUsing(e.src,e.dst);srcOpts(e)}
+ if(kind==="o"){const i=rest.indexOf("."),rule=rest.slice(0,i),o=rest.slice(i+1),w=R[rule].options[o];r.add("r:"+rule);
+  const reads=c=>{for(const n in c){r.add(nid(n));r.add("e:"+n+">"+rule);if(R[n])for(const v of arr(c[n]))r.add("o:"+n+"."+v)}};
+  if(isCond(w))reads(w);
+  reads((R[rule].possible_when||{})[o]||{});
+  /* what gates its rule, and what this option leads on to */
+  for(const e of EL){
+   if(e.dst===rule&&e.gate){r.add(e.id);r.add(nid(e.src));srcOpts(e)}
+   const uses=[...(e.gate||[]),...e.selects.flatMap(p=>arr(p.v)),...(e.limits||[]).flatMap(p=>arr(p.v))];
+   if(e.src===rule&&uses.includes(o)){r.add(e.id);r.add("r:"+e.dst)}}}
+ return r;
+}
+
+/* side panel */
+const go=(id,label)=>`<button class="go" data-go="${esc(id)}">${esc(label)}</button>`;
+const vals=v=>arr(v).map(x=>`<span class="val">${esc(x)}</span>`).join(" or ");
+const cond=c=>Object.entries(c).map(([n,v])=>`${go(nid(n),n)} is ${vals(v)}`).join(" and ");
+const limit=(k,o)=>{const p=(R[k].possible_when||{})[o];return p?`<span class="wh">possible only when ${cond(p)}</span>`:""};
+const whenText=w=>w==="ask"?`<span class="tg">ask</span>: never selected automatically, only a person selects it`:w==="otherwise"?`<span class="tg">default</span>: selected when no other option matches`:isCond(w)?`when ${cond(w)}`:`<span class="tg">no when</span>`;
+const sec=(title,body)=>body?`<section><h3>${title}</h3>${body}</section>`:"";
+const top=(kind,name,lead)=>`<div class="top"><p class="kind">${kind}</p><h2>${name}</h2>${lead?`<p class="q">${lead}</p>`:""}</div>`;
+/* a list of names, each with its question, and the options it names with their descriptions */
+const described=items=>items.length?`<ul>${items.map(([id,l,q,opts])=>`<li>${go(id,l)}<span class="ab">${esc(q)}</span>${opts.map(([k,o])=>`<span class="wh">when ${go("o:"+k+"."+o,o)}${about(k,o)?`: ${esc(about(k,o))}`:""}</span>`).join("")}</li>`).join("")}</ul>`:"";
+const levelSec=x=>x.level?sec("Level",`<p><span class="chip">${esc(x.level)}</span>${LV[x.level]?` ${esc(LV[x.level])}`:""}</p>`):"";
+const byText={probe:"from a probe",docs:"from the docs",person:"a person's input",guess:"a guess"};
+const traitSec=t=>{if(!V)return"";const a=traitOf(t);
+ return sec(`Trait, ${esc(V.name)}`,a?`<p><span class="chip">${esc(a.value)}</span> ${esc(byText[a.by]||a.by||"")}</p>${a.evidence?`<p class="ev">${esc(a.evidence)}</p>`:""}`:"<p>Not recorded. Leave it out until it is needed, or record it with its evidence.</p>")};
+const decisionSec=k=>{if(!V)return"";const st=stOf(k),dec=decOf(k);let b="";
+ if(st.state==="skipped")b=`<p>Skipped: ${esc(st.why)}.</p>`;
+ else{b+=dec?`<p>The system decides ${go("o:"+k+"."+dec.option,dec.option)}.</p>`:"<p>No decision yet.</p>";
+  if(st.state==="waiting")b+=`<p class="ev">The rules are waiting: ${esc(st.how||st.why)}.</p>`;
+  else if(st.rules)b+=`<p class="ev">The rules decide ${go("o:"+k+"."+st.rules,st.rules)}: ${esc(st.how)}.</p>`;
+  else b+=`<p class="ev">The rules leave it to a person: ${esc(st.how)}.</p>`;
+  if(dec&&dec.deviation)b+=`<p class="ev"><span class="tg">Deviation:</span> ${esc(dec.deviation)}</p>`;
+  if(dec&&dec.why)b+=`<p class="ev"><span class="tg">Why:</span> ${esc(dec.why)}</p>`;
+  if((st.ruled_out||[]).length)b+=`<p class="ev">Ruled out by possible_when: ${st.ruled_out.map(o=>go("o:"+k+"."+o,o)).join(", ")}.</p>`}
+ return sec(`Decision, ${esc(V.name)}`,b)};
+const intro=()=>top("How to read it","Traits and rules","")
+ +sec("Traits",`<p>The outlined pills on the left are facts or guesses. Their values are out of our control.</p>`)
+ +sec("Rules",`<p>The filled boxes are rules in our control. Only one option inside each rule can be chosen at a time.</p>`)
+ +(Object.keys(LV).length?sec("Levels",`<p>Each band is a level: what one value covers. A rule reads only its own level or a broader one above it.</p><ul>${Object.entries(LV).map(([n,a])=>`<li><span class="val">${esc(n)}</span>${a?`<span class="ab">${esc(a)}</span>`:""}</li>`).join("")}</ul>`):"")
+ +sec("Arrows",`<p>An arrow from A to B means B waits for A. A solid arrow means B applies only for some values of A. A dashed arrow means an option of B reads A, to decide whether it is selected or whether it is possible at all.</p>`)
+ +(DES?sec("Design",`<p><span class="val">${esc(DES.system)}</span> walked against <code>${esc(DES.rules)}</code>.</p><p>Showing ${V?`<span class="val">${esc(V.name)}</span>${V.items&&V.items.length>1?`: ${V.items.map(esc).join(", ")}`:""}`:"the rules only"}. Choose another view at the top.</p><p>A filled green row is the system's decision, and a dashed green outline is the rules' decision where it differs. Recorded traits show their value and where it came from.</p>`):"")
+ +sec("Using it",`<p>Hover anything to see what it is connected to. Click to pin its details here, and click empty space to unpin. Scroll or pinch to zoom, and drag to move.</p>`);
+function rulePanel(k,hl){const r=R[k],ins=EL.filter(e=>e.dst===k),outs=EL.filter(e=>e.src===k);
+ return top("Rule, in our control",esc(k),esc(r.question))
+ +levelSec(r)
+ +decisionSec(k)
+ +sec("Applies when",`<p>${Object.keys(r.applies_when).length?cond(r.applies_when):"Always applies."}</p>`)
+ +sec("Options",`<ul>${Object.entries(r.options).map(([o,w])=>`<li${o===hl?' class="hl"':""}>${go("o:"+k+"."+o,o)}${about(k,o)?`<span class="ab">${esc(about(k,o))}</span>`:""}<span class="wh">${whenText(w)}</span>${limit(k,o)}</li>`).join("")}</ul>`)
+ +sec("Waits for",described(ins.filter(e=>R[e.src]).map(e=>["r:"+e.src,e.src,R[e.src].question,(e.gate?arr(e.gate):[]).map(v=>[e.src,v])]))||"<p>No rules. It is ready from the start.</p>")
+ +sec("Reads traits",described(ins.filter(e=>T[e.src]).map(e=>["t:"+e.src,e.src,T[e.src].question,[]]))||"<p>None.</p>")
+ +sec("Needed by",described(outs.map(e=>["r:"+e.dst,e.dst,R[e.dst].question,[]])));
+}
+function panel(id){
+ if(!id)return intro();
+ const k=id.slice(2);
+ if(id[0]==="t"){const outs=EL.filter(e=>e.src===k);
+  return top("Trait, out of our control",esc(k),esc(T[k].question))
+  +traitSec(k)
+  +levelSec(T[k])
+  +sec("Values",`<p>${T[k].values.map(v=>`<span class="chip">${esc(v)}</span>`).join("")}</p>`)
+  +sec("Needed by",outs.length?`<ul>${outs.map(e=>`<li>${go("r:"+e.dst,e.dst)}${e.gate?`<span class="wh">applies only when this is ${vals(e.gate)}</span>`:""}${e.selects.map(p=>`<span class="wh">selects ${go("o:"+e.dst+"."+p.o,p.o)} when this is ${vals(p.v)}</span>`).join("")}${(e.limits||[]).map(p=>`<span class="wh">${go("o:"+e.dst+"."+p.o,p.o)} is possible only when this is ${vals(p.v)}</span>`).join("")}</li>`).join("")}</ul>`:"<p>Nothing.</p>")}
+ if(id[0]==="r")return rulePanel(k,null);
+ if(id[0]==="e"){const e=E[id];
+  return top("Arrow",`${esc(e.src)} → ${esc(e.dst)}`,`${esc(e.dst)} waits for ${esc(e.src)}.`)
+  +sec("Applies when, solid",e.gate?`<p>${go("r:"+e.dst,e.dst)} applies only when ${esc(e.src)} is ${vals(e.gate)}. Any other value, or a skip, skips it.</p>`:"")
+  +sec(e.gate?"Selects, also used for":"Selects, dashed",e.selects.length?`<ul>${e.selects.map(p=>`<li>${go("o:"+e.dst+"."+p.o,p.o)}<span class="wh">when ${esc(e.src)} is ${vals(p.v)}</span></li>`).join("")}</ul>`:"")
+  +sec("Limits",(e.limits||[]).length?`<ul>${e.limits.map(p=>`<li>${go("o:"+e.dst+"."+p.o,p.o)}<span class="wh">possible only when ${esc(e.src)} is ${vals(p.v)}</span></li>`).join("")}</ul>`:"")
+  +sec("Ends",`<p>From ${go(nid(e.src),e.src)} to ${go("r:"+e.dst,e.dst)}</p>`)}
+ if(id[0]==="o"){const i=k.indexOf(".");return rulePanel(k.slice(0,i),k.slice(i+1))}
+ return "";
+}
+
+/* highlight */
+let sel=null,hov=null;
+const P=document.getElementById("panel");
+const els=[...g.querySelectorAll("[data-id]")];
+/* one selection drives both views: the graph and the panel mark the same set, related(hov||sel) */
+function mark(){
+ const f=hov||sel,r=f?related(f):null,own=f&&f[0]==="r"?"o:"+f.slice(2)+".":null;
+ for(const el of els){const id=el.dataset.id,neutral=!r||own&&id.startsWith(own);
+  el.classList.toggle("on",!!r&&r.has(id));el.classList.toggle("dim",!!r&&!r.has(id)&&!neutral);el.classList.toggle("cur",id===f)}
+ for(const b of P.querySelectorAll(".go"))b.classList.toggle("on",!!r&&r.has(b.dataset.go));
+ for(const li of P.querySelectorAll("li")){const b=li.querySelector(".go");
+  li.classList.toggle("rel",!!r&&!li.classList.contains("hl")&&!!b&&r.has(b.dataset.go))}
+}
+function paint(){P.innerHTML=panel(hov||sel);mark();const h=P.querySelector(".hl");if(h)h.scrollIntoView({block:"nearest"})}
+
+/* zoom and pan: the view is the SVG viewBox */
+let vb;
+const setVB=()=>g.setAttribute("viewBox",`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+const fit=()=>{vb={x:0,y:0,w:DATA.width,h:DATA.height};setVB()};
+const toSvg=(cx,cy)=>new DOMPoint(cx,cy).matrixTransform(g.getScreenCTM().inverse());
+function zoomAt(f,x,y){
+ const z=DATA.width/vb.w,nz=Math.min(8,Math.max(.3,z*f));f=nz/z;
+ vb={x:x-(x-vb.x)/f,y:y-(y-vb.y)/f,w:vb.w/f,h:vb.h/f};setVB();
+}
+const zoomMid=f=>{const r=g.getBoundingClientRect(),p=toSvg(r.left+r.width/2,r.top+r.height/2);zoomAt(f,p.x,p.y)};
+g.addEventListener("wheel",ev=>{ev.preventDefault();
+ const dy=ev.deltaY*(ev.deltaMode===1?33:ev.deltaMode===2?400:1),p=toSvg(ev.clientX,ev.clientY);
+ zoomAt(Math.exp(-dy*(ev.ctrlKey?.01:.002)),p.x,p.y)},{passive:false});
+let drag=null,moved=false;
+g.addEventListener("pointerdown",ev=>{if(ev.button!==0)return;drag={x:ev.clientX,y:ev.clientY,vx:vb.x,vy:vb.y,k:1/g.getScreenCTM().a,id:ev.pointerId};moved=false});
+g.addEventListener("pointermove",ev=>{if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;
+ if(!moved){if(Math.hypot(dx,dy)<4)return;moved=true;g.setPointerCapture(drag.id);g.classList.add("grab")}
+ vb.x=drag.vx-dx*drag.k;vb.y=drag.vy-dy*drag.k;setVB()});
+const endDrag=()=>{drag=null;g.classList.remove("grab")};
+g.addEventListener("pointerup",endDrag);g.addEventListener("pointercancel",endDrag);
+document.getElementById("zin").addEventListener("click",()=>zoomMid(1.25));
+document.getElementById("zout").addEventListener("click",()=>zoomMid(.8));
+document.getElementById("zfit").addEventListener("click",fit);
+document.addEventListener("keydown",ev=>{if(ev.target.closest&&ev.target.closest("input,textarea"))return;
+ if(ev.key==="+"||ev.key==="=")zoomMid(1.25);else if(ev.key==="-")zoomMid(.8);else if(ev.key==="0")fit()});
+
+/* hover, click, keyboard */
+const findNode=t=>t.closest&&t.closest("[data-id]");
+g.addEventListener("pointerover",ev=>{if(drag&&moved)return;const el=findNode(ev.target),h=el?el.dataset.id:null;if(h!==hov){hov=h;paint()}});
+g.addEventListener("pointerleave",()=>{hov=null;paint()});
+g.addEventListener("click",ev=>{if(moved){moved=false;return}const el=findNode(ev.target);sel=el?el.dataset.id:null;hov=null;paint()});
+g.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){const el=findNode(ev.target);if(el){ev.preventDefault();sel=el.dataset.id;hov=null;paint()}}});
+g.addEventListener("focusin",ev=>{const el=findNode(ev.target);if(el){hov=el.dataset.id;paint()}});
+g.addEventListener("focusout",()=>{hov=null;paint()});
+P.addEventListener("click",ev=>{const b=ev.target.closest(".go");if(b){sel=b.dataset.go;hov=null;paint()}});
+P.addEventListener("pointerover",ev=>{const b=ev.target.closest(".go"),h=b?b.dataset.go:null;if(h!==hov){hov=h;mark()}});
+P.addEventListener("pointerleave",()=>{if(hov){hov=null;mark()}});
+
+fit();paint();
+}
+</script>
+</body>
+</html>

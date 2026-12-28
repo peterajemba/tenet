@@ -1,0 +1,112 @@
+# Example rules: which decisions follow from traits of a web app.
+# Written as in designer.md (Graph Design). Option descriptions are in rules.about.yaml.
+# Render with: designer/renderer/render.py designer/designs/rules.yaml
+
+# What one value covers, broadest first. A rule reads only its own level or a broader one.
+levels:
+  app: One value for the whole app.
+  feature: One value per feature, since each feature can behave differently.
+
+traits:
+  needs_search_indexing:
+    level: app
+    question: "Do pages need to be indexed by search engines like Google?"
+    values: [yes, no]
+  has_user_accounts:
+    level: app
+    question: "Do users sign in with accounts?"
+    values: [yes, no]
+  offline_required:
+    level: app
+    question: "Must the app work without an internet connection?"
+    values: [yes, no]
+  needs_live_updates:
+    level: feature
+    question: "Do users expect updates without refreshing the page?"
+    values: [yes, no]
+  supports_push:
+    level: feature
+    question: "Can the backend push updates to clients for this feature?"
+    values: [yes, no]
+  sensitive_data:
+    level: feature
+    question: "Does this feature handle private or sensitive user data?"
+    values: [yes, no]
+  allows_stale_data:
+    level: feature
+    question: "Can this feature show slightly out-of-date cached data?"
+    values: [yes, no]
+
+rules:
+  rendering:
+    level: app
+    question: "How should pages be rendered?"
+    options:
+      server_rendered:
+        when: {needs_search_indexing: yes}
+      static_site:
+        when: {needs_search_indexing: no, offline_required: yes}
+      client_spa:
+        when: otherwise
+
+  auth_mode:
+    level: app
+    question: "How does the app handle user authentication?"
+    applies_when: {rendering: [server_rendered, client_spa]}
+    options:
+      sessions:
+        when: {has_user_accounts: yes}
+      public:
+        when: {has_user_accounts: no}
+
+  offline_cache:
+    level: feature
+    question: "How does a static feature stay available offline?"
+    applies_when: {rendering: static_site}
+    options:
+      service_worker:
+        when: {allows_stale_data: yes}
+      none:
+        when: otherwise
+
+  updates:
+    level: feature
+    question: "How does this feature receive new data?"
+    applies_when: {rendering: [server_rendered, client_spa]}
+    options:
+      live_push:
+        possible_when: {supports_push: yes}
+        when: {needs_live_updates: yes, supports_push: yes}
+      polling:
+        when: {needs_live_updates: yes, supports_push: no}
+      on_refresh:
+        when: {needs_live_updates: no}
+      custom_sync:
+        when: ask
+
+  data_access:
+    level: feature
+    question: "How does this feature scope data access?"
+    options:
+      user_scoped:
+        when: {auth_mode: sessions, updates: [live_push, polling]}
+      user_on_demand:
+        when: {auth_mode: sessions, updates: on_refresh}
+      public_feed:
+        when: {auth_mode: public, updates: [live_push, polling]}
+      public_static:
+        when: {auth_mode: public, updates: on_refresh}
+
+  caching:
+    level: feature
+    question: "Where should responses for this feature be cached?"
+    applies_when: {rendering: server_rendered}
+    # When allows_stale_data is no, neither option matches and there is no default:
+    # a person decides whether to skip caching or add explicit invalidation.
+    options:
+      shared_cdn:
+        possible_when: {sensitive_data: no}
+        when: {sensitive_data: no, allows_stale_data: yes}
+      private_cache:
+        possible_when: {sensitive_data: yes}
+        when: {sensitive_data: yes, allows_stale_data: yes}
