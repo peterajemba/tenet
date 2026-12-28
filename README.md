@@ -1,6 +1,6 @@
 # Tenet Spec
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25617272.svg)](https://doi.org/10.5281/zenodo.25617272)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25708765.svg)](https://doi.org/10.5281/zenodo.25708765)
 
 *What must hold, written so it can be checked.*
 
@@ -236,4 +236,4 @@ Thank you to **Steven Lai**, who wrote the [designer](designer/README.md) protot
 
 > Tenet Spec, version 0.5, by Peter Ajemba, licensed under CC BY 4.0.
 
-`CITATION.cff` gives the same credit in a form GitHub and reference managers read. Version 0.4 is archived on Zenodo with the DOI [10.5281/zenodo.25617272](https://doi.org/10.5281/zenodo.25617272), version 0.3 with the DOI [10.5281/zenodo.25616997](https://doi.org/10.5281/zenodo.25616997), version 0.2 with the DOI [10.5281/zenodo.25608299](https://doi.org/10.5281/zenodo.25608299), and version 0.1 with the DOI [10.5281/zenodo.25434621](https://doi.org/10.5281/zenodo.25434621).
+`CITATION.cff` gives the same credit in a form GitHub and reference managers read. Version 0.5 is archived on Zenodo with the DOI [10.5281/zenodo.25708765](https://doi.org/10.5281/zenodo.25708765), version 0.4 with the DOI [10.5281/zenodo.25617272](https://doi.org/10.5281/zenodo.25617272), version 0.3 with the DOI [10.5281/zenodo.25616997](https://doi.org/10.5281/zenodo.25616997), version 0.2 with the DOI [10.5281/zenodo.25608299](https://doi.org/10.5281/zenodo.25608299), and version 0.1 with the DOI [10.5281/zenodo.25434621](https://doi.org/10.5281/zenodo.25434621).
