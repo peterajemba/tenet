@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tenet-spec"
-version = "0.4"
+version = "0.5"
 description = "Tenet, a requirements language that people and coding agents read the same way: checker, reconciler and compiler"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -1,7 +1,9 @@
-# Tenet, version 0.4
+# Tenet, version 0.5
 
 *What must hold, written so it can be checked.*
 
+> **New in 0.5:** a checker always warns when a check goes past its limit on inputs, so N17, N18 and N21 each cover one more case ("The 16-input limit" in section 8); one word for one thing, with condition, response, behavior, check and verify defined in section 2; who decides a risk level (section 6); and what a conforming tool leaves out on purpose (section 9). There is no new rule, and the file format is unchanged. Every 0.1 to 0.4 file stays valid and means the same, and the new findings are warnings, so a file that passed the 0.4 check still passes.
+>
 > **New in 0.4:** input rules, each with its source (section 4.6); an exact conflict check, so N17 reports a clash only when some step really has two next states (sections 4.5 and 8); an ambiguity score in bits (section 8.4); and rules N21 and N22. Every 0.1, 0.2 and 0.3 file stays valid and means the same. The exact check only removes N17 errors, and the new rules are warnings, so a file that passed the 0.3 check still passes.
 >
 > **New in 0.3:** three checker warnings, N18 to N20 (sections 4.5 and 8), and the rule that a step on which no event happens leaves the state as it is (section 4.5). Nothing a 0.2 file can say changes meaning, and every 0.1 and 0.2 file stays valid: the new rules are warnings, so a file that passed the 0.2 check still passes.
@@ -18,9 +20,9 @@ This specification is licensed under the [Creative Commons Attribution 4.0 Inter
 
 When you use, quote or adapt this spec, credit it like this:
 
-> Tenet Spec, version 0.4, by Peter Ajemba, licensed under CC BY 4.0.
+> Tenet Spec, version 0.5, by Peter Ajemba, licensed under CC BY 4.0.
 
-Link to the source repository where you can. If you change the rules, say that your version is adapted from version 0.4 and what you changed, so readers don't take your rules for the original. A tool that implements the notation can say which version it reads. `CITATION.cff` at the top of the repository gives the same credit in a form that GitHub and reference managers read.
+Link to the source repository where you can. If you change the rules, say that your version is adapted from version 0.5 and what you changed, so readers don't take your rules for the original. A tool that implements the notation can say which version it reads. `CITATION.cff` at the top of the repository gives the same credit in a form that GitHub and reference managers read.
 
 ## 1. Purpose and scope
 
@@ -28,7 +30,7 @@ Tenet is an open requirements language. Each requirement written in it is a tene
 
 The notation gives each requirement a fixed shape, so that people and agents read it one way and fixed rules can check it.
 
-Version 0.4 covers:
+Version 0.5 covers:
 
 - the file format: a header, a glossary, an optional state table and requirement records
 - the five text patterns and the rules for writing a requirement’s text
@@ -38,7 +40,7 @@ Version 0.4 covers:
 - optional input rules, with their sources (new in 0.4)
 - 23 checker rules, N00 to N22, the ambiguity score and the checker’s output
 
-Version 0.4 doesn’t cover merging several sets, finding most conflicts and gaps, or producing code or tests from a set. Those belong to later tools that build on this spec. Section 11 says how.
+Version 0.5 doesn’t cover merging several sets, finding most conflicts and gaps, or producing code or tests from a set. Those belong to later tools that build on this spec. Section 11 says how.
 
 The five text patterns come from EARS, the Easy Approach to Requirements Syntax, published in 2009 by Alistair Mavin, Philip Wilkinson, Adrian Harwood and Mark Novak. This spec uses them as written and adds the fields, the file format and the checker rules.
 
@@ -105,7 +107,7 @@ The header comes before the first requirement.
 
 | Header | Need | What it holds |
 | --- | --- | --- |
-| Tenet | Should | The spec version the file follows, such as 0.4. Checkers also read the older name, `Notation` |
+| Tenet | Should | The spec version the file follows, such as 0.5. Checkers also read the older name, `Notation` |
 | System | Must | The systems the set describes, separated by commas. Each counts as a glossary term |
 | Glossary | Must, when the text uses capitalized terms | One indented line per term: `Term: meaning`. A term can be several words |
 | Units | May | Extra units this set uses, separated by commas, such as `crate, crates` |
@@ -214,7 +216,7 @@ An input rule is a claim about the world the system runs in, so it needs the sam
 6. Every capitalized word or phrase, other than a keyword or the article at the start, must be a glossary term. A term’s plain endings count as the term: Stop, Stops, Stopped, Stopping.
 7. Every number must have a unit. A percent sign counts as a unit. Common units are built in, and the Units header adds more.
 8. The text should name things again instead of using the pronouns it, its, they, them, their, this, these or those.
-9. The text should avoid words that can’t be tested, such as fast, quickly, easy, intuitive, smoothly, appropriate, as needed, where possible, real time and and/or. The checker’s watch list is the full list for version 0.4, unchanged from 0.1.
+9. The text should avoid words that can’t be tested, such as fast, quickly, easy, intuitive, smoothly, appropriate, as needed, where possible, real time and and/or. The checker’s watch list is the full list for version 0.5, unchanged from 0.1.
 10. A value nobody has settled yet goes in square brackets: `within [2] seconds`, `Source: [site safety officer]`.
 
 “That” is left off the pronoun list on purpose. Fixed rules can’t tell “that” as a pronoun from “that” starting a clause, so a reviewer checks it.
@@ -241,7 +243,7 @@ A bracketed number keeps its unit check: `within [2] seconds` passes, `within [2
 
 ## 8. Checker rules
 
-A checker for version 0.4 applies these rules and no others. The rules are fixed: no AI model takes part, so the same file always gets the same findings. A checker for version 0.3 applies N00 to N20, checking N17 one pair at a time, and one for version 0.2 applies N00 to N17.
+A checker for version 0.5 applies these rules and no others. The rules are fixed: no AI model takes part, so the same file always gets the same findings. A checker for version 0.4 applies the same rules, and above 16 inputs it warns only about a pair of events it left unchecked. A checker for version 0.3 applies N00 to N20, checking N17 one pair at a time, and one for version 0.2 applies N00 to N17.
 
 | Rule | Severity | What it flags |
 | --- | --- | --- |
@@ -262,15 +264,16 @@ A checker for version 0.4 applies these rules and no others. The rules are fixed
 | N14 | Error | A state with no event that leads out of it |
 | N15 | Info | Every open value, as a question for the owner |
 | N16 | Warning | A Terms field naming something that isn’t a glossary term |
-| N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step, with no happening event beating either (exact check new in 0.4), and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a state, or a pair of guards, with more inputs than the checker tries (warning) |
-| N18 | Warning (new in 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state. Also a row it can't check, because the guard uses more inputs than the checker tries |
+| N17 | Error or warning (new in 0.2) | Two rows of one state whose events can happen on the same step, with no happening event beating either (exact check new in 0.4), and lead to different next states, with no priority between them, shown with one input assignment where both hold (error); or, when a set has guards, an event with no guard, or a state (new in 0.5), or a pair of guards, with more inputs than the checker tries (warning) |
+| N18 | Warning (new in 0.3) | When a set has guards, a row whose next state is `n/a` while its event's guard can be true, shown with one input assignment where it holds: on that step the table gives no next state. Also a row it can't check, because the guard uses more inputs than the checker tries (new in 0.5) |
 | N19 | Warning (new in 0.3) | A second priority line for one state, which the checker ignores, or a priority line that names an event more than once |
 | N20 | Warning (new in 0.3) | A state table with no guards in which some state has rows leading to different next states, named in the message: the checker can't tell whether those events happen on the same step, so it can't check them for clashes. Rows whose next state is `n/a` or an open value are left out |
-| N21 | Warning (new in 0.4) | Input rules that can't all hold at once, so no step is possible, or rules that use more inputs than the checker tries, so it can't tell. N00 also covers an input rule that can't be read or uses a name not in Inputs, and Input rules with no Inputs |
+| N21 | Warning (new in 0.4) | Input rules that can't all hold at once, so no step is possible, or rules that use more inputs than the checker tries, so it can't tell (new in 0.5). N00 also covers an input rule that can't be read or uses a name not in Inputs, and Input rules with no Inputs |
 | N22 | Warning (new in 0.4) | An input rule with no `source:`. N00 also covers a part after the condition that isn't `name: value` |
 
-A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the state's guards use, so it needs no solver and always gives the same answer (new in 0.4; version 0.3 tried the inputs of the two guards only, and ignored third events). 
-**The 16-input limit.** The reference checker tries at most 16 inputs together, that is 65,536 assignments, counting the inputs that input rules bring in. Above that, it does less, and always says so with a warning:
+A clash under N17 is an error, so a set whose requirements conflict fails the check and doesn't compile. That fits section 10: N17 can only fire on a set that has guards, and guards are new in 0.2, so no existing set fails without notice. A checker decides it by trying every assignment of the inputs that the state's guards use, so it needs no solver and always gives the same answer (new in 0.4; version 0.3 tried the inputs of the two guards only, and ignored third events).
+
+**The 16-input limit.** The reference checker tries at most 16 inputs together, that is 65,536 assignments, counting the inputs that input rules bring in. Above that, it does less, and always says so with a warning (new in 0.5 for all but the pair of guards):
 
 | What uses more than 16 inputs | What the checker does | What that costs |
 | --- | --- | --- |

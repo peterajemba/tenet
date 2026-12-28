@@ -6,7 +6,7 @@ Usage, from the repository root:
         [--max-ambiguity BITS] [--require-exact] [--strict]
 
 The notation and every rule below are described in the open spec,
-"Tenet: open spec, version 0.4". The rules are fixed: the
+"Tenet: open spec, version 0.5". The rules are fixed: the
 checker uses no AI model, so the same file always gets the same findings.
 
 Exit code: 1 if there is at least one error, otherwise 0. With --require-exact,
@@ -27,8 +27,8 @@ import re
 import sys
 from dataclasses import dataclass, field
 
-NOTATION_VERSION = "0.4"
-READS_VERSIONS = ("0.1", "0.2", "0.3", "0.4")
+NOTATION_VERSION = "0.5"
+READS_VERSIONS = ("0.1", "0.2", "0.3", "0.4", "0.5")
 MAX_GUARD_INPUTS = 16   # inputs tried together, in one state or one pair; 2**16 assignments at most
 
 PATTERNS = ("Always", "Event", "State", "Unwanted", "Optional", "Complex")
@@ -620,7 +620,7 @@ def _check_state_pairs(state, definite, order, trees, add, rules=()):
                 add(_clash_finding(state, a, b, w))
 
 
-# ---------------------------------------------------------------- ambiguity score (0.4, proposed)
+# ---------------------------------------------------------------- ambiguity score (0.4)
 
 AMBIGUITY_BUDGET = 2_000_000   # steps tried per state before the score gives up on it
 
