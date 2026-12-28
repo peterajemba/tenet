@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use Tenet or its tools, please cite it as below."
 title: "Tenet: a requirements language and reference tools"
 version: "0.5"
-doi: "10.5281/zenodo.25617272"
+doi: "10.5281/zenodo.25708765"
 date-released: "2026-12-27"
 authors:
   - family-names: "Ajemba"
