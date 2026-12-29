@@ -13,7 +13,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
-from tenet import cli  # noqa: E402
+from tenet import __version__, cli  # noqa: E402
 
 EXAMPLES = os.path.join(ROOT, "reconciler", "examples")
 SETS = [os.path.join(EXAMPLES, n) for n in ("safety_workshop.tenet", "product_workshop.tenet")]
@@ -107,7 +107,8 @@ class Help(unittest.TestCase):
         self.assertLessEqual(named, {c.name for c in cli.COMMANDS} | {"agents"})
 
     def test_version(self):
-        self.assertRegex(tenet("--version").stdout, r"^tenet \d+\.\d+\n$")
+        self.assertRegex(tenet("--version").stdout, r"^tenet \d+(\.\d+)+ \(Tenet Spec \d+\.\d+\)\n$")
+        self.assertIn(f"tenet {__version__} ", tenet("--version").stdout)
 
 
 class Mistakes(unittest.TestCase):

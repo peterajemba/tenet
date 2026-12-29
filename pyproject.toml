@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tenet-spec"
-version = "0.5"
+version = "0.5.1"
 description = "Tenet, a requirements language that people and coding agents read the same way: checker, reconciler and compiler"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,6 +16,9 @@ dependencies = []
 
 [project.urls]
 Repository = "https://github.com/peterajemba/tenet"
+Guide = "https://github.com/peterajemba/tenet/blob/main/docs/GUIDE.md"
+Changes = "https://github.com/peterajemba/tenet/blob/main/CHANGELOG.md"
+Issues = "https://github.com/peterajemba/tenet/issues"
 
 [project.scripts]
 tenet = "tenet.cli:main"

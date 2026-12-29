@@ -8,6 +8,8 @@ import importlib
 import os
 import sys
 
+from tenet import __version__
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Installed, the tools' folders sit inside this package. In a copy of the
 # repository, they sit beside it.
@@ -69,13 +71,13 @@ build. Add --no-strict to get the report alone, with exit code 0.
 """
 
 
-def version():
+def spec_version():
     return COMMANDS[0].load().NOTATION_VERSION
 
 
 def overview():
     width = max(len(c.name) for c in COMMANDS)
-    lines = [f"tenet {version()}: requirements that people and agents read the same way", "",
+    lines = [f"tenet {__version__}: requirements that people and agents read the same way", "",
              "Usage: tenet COMMAND ...", "", "Commands:"]
     lines += [f"  {c.name:<{width}}  {c.summary}" for c in COMMANDS]
     lines += ["", "tenet help COMMAND shows a command's options, and tenet --version the version.",
@@ -125,7 +127,7 @@ def main(argv=None):
     if not argv or argv[0] in ("help", "--help", "-h"):
         return _help(argv[1:])
     if argv[0] in ("--version", "-V"):
-        print(f"tenet {version()}")
+        print(f"tenet {__version__} (Tenet Spec {spec_version()})")
         return 0
     if argv[0] == "agents":
         sys.stdout.write(agents())

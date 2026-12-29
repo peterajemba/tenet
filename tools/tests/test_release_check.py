@@ -1,5 +1,6 @@
 """Tests for the release check. They never go to the network."""
 import os
+import re
 import sys
 import unittest
 
@@ -18,6 +19,7 @@ def files(version="0.5", cited=B, badge=None, listed=(("0.5", B), ("0.4", A)), s
         "CITATION.cff": f'cff-version: 1.2.0\nversion: "{version}"\ndoi: "{cited}"\n',
         "README.md": f"[![DOI](https://zenodo.org/badge/DOI/{badge}.svg)](https://doi.org/{badge})\n"
                      f"early public release, version {version}.\nTenet Spec, version {spec}, by\nThe {dois}.\n",
+        "tenet/__init__.py": f'__version__ = "{version}"\n',
         "notation/SPEC.md": f"# Tenet, version {spec}\n\n> Tenet Spec, version {spec}, by\n",
         "notation/reqcheck.py": f'NOTATION_VERSION = "{spec}"\n',
     }
@@ -57,6 +59,15 @@ class ReleaseCheck(unittest.TestCase):
     def test_badge_and_citation_that_differ(self):
         self.assertIn("the DOI badge isn't", rc.check(files(badge=A))[0][0])
         self.assertIn("doesn't have", rc.check(files(listed=(("0.4", A),)))[0][0])
+
+    def test_readme_links_work_on_the_package_page(self):
+        """PyPI shows README.md by itself, so a link to a file beside it leads nowhere there."""
+        links = re.findall(r"\]\(([^)\s]+)\)", rc.read_files()["README.md"])
+        self.assertEqual([x for x in links if not x.startswith("https://")], [])
+        here = "https://github.com/peterajemba/tenet/blob/main/"
+        paths = [x[len(here):].split("#")[0] for x in links if x.startswith(here)]
+        self.assertTrue(paths)
+        self.assertEqual([p for p in paths if not os.path.isfile(os.path.join(rc.ROOT, p))], [])
 
     def test_a_line_that_moved_is_not_a_pass(self):
         changed = files()
