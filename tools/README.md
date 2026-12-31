@@ -1,7 +1,8 @@
 # Tools for a build
 
-Once the `tenet` command is installed (see the top README), `tenet trace check`
-and `tenet owner check` run these two. `tenet trace check` is always strict.
+Once the `tenet` command is installed (see the top README), `tenet trace check`,
+`tenet owner check` and `tenet builder check` run the first three.
+`tenet trace check` is always strict.
 
 ## `trace_check.py`: every requirement has a test
 
@@ -53,6 +54,58 @@ your code host, for example with a `CODEOWNERS` file and a protected branch.
 
 Two templates in `templates/` run it for you: `commit-msg`, a git hook, and
 `owner-check.yml`, a GitHub Actions workflow for pull requests.
+
+## `builder_check.py`: how far to trust the model that builds
+
+A model that writes code from a set plays the part of a compiler. This check has
+it build a suite of settled sets, several times each, and reports how often the
+builds are right, how often they conform, and how often two builds of one set
+differ. The top README says what the three figures mean.
+
+**What it needs.** Python, a copy of the
+[Tenet Builder Suite](https://github.com/peterajemba/tenet-builder-suite), and
+on Linux bubblewrap (`sudo apt install bubblewrap`). The rest of Tenet works
+without any of it.
+
+```bash
+git clone https://github.com/peterajemba/tenet-builder-suite
+export TENET_BUILDER_SUITE="$PWD/tenet-builder-suite"
+
+# a quick look: one build of each set
+tenet builder check ollama MODEL --builds 1 --out .tenet/builder/first-look
+
+# the full check: ten builds of each set
+tenet builder check ollama MODEL
+```
+
+MODEL is the name that `ollama list` shows. The other backends are `openai`, for
+any server with the OpenAI chat API, `gemini` and `anthropic`. The suite reads a
+key from your terminal and never prints or saves it. Calls to a hosted model cost
+money. You can stop a run at any time, and the same command goes on from there.
+
+**In a build pipeline.** `--min-correctness 80` exits with code 1 unless the low
+end of the 95% interval reaches 80%. It goes by the low end because a few lucky
+builds prove little: ten right builds out of ten only show that the rate is
+probably above 72%. For the same reason a high limit needs many builds, and with
+ten builds of 14 sets even a perfect score has a low end of 97%. A run with
+missing answers never passes. It exits with code 2, as does every other case with
+no complete result.
+
+**Why the suite is separate.** Tenet itself never calls a model and never runs a
+model's code. The suite does both, and there is one scorer, so this check and the
+suite can't give different scores for the same builds. The report names the
+suite's version and digest. Compare scores only when those are the same.
+
+**Safety.** Builds are untrusted code. The suite runs them in the operating
+system's sandbox and first proves that it holds. If it doesn't, this check stops
+before it calls the model, and it has no option to go on. It also runs only the
+copy of the suite that you name, never one that it finds.
+
+**What a score doesn't tell you.** The sets are small state machines with
+true-or-false inputs, so a model that does well on them may still fail on yours.
+The sets are public, so a model may have seen them; the suite can make fresh ones
+to find out, and `--sets-dir` checks against those. Test each build you use:
+`tenet compile` writes tests from the same requirements.
 
 ## `release_check.py`: Tenet's own version and DOIs
 

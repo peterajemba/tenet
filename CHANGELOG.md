@@ -3,6 +3,11 @@
 Spec versions and tool versions are listed together. A spec version changes
 when its rules change; the tools say which spec versions they read.
 
+## Not released yet
+
+- New command, `tenet builder check BACKEND MODEL` (`tools/builder_check.py`): has a model build a suite of settled sets and reports its correctness, conformance and disagreement, each with a 95% interval, and the suite's version. `--min-correctness PERCENT` exits with code 1 when the low end of the interval for correctness is below a limit. The sets, the calls to the model, the sandbox and the scorer are in the [Tenet Builder Suite](https://github.com/peterajemba/tenet-builder-suite), a separate project that you get a copy of. Without one, the command says so and exits with code 2, and nothing else in Tenet needs it. Tenet itself still calls no model and has no dependencies.
+- `AGENTS.md`: coding agents run the builder check only when asked, since it takes long and can cost money.
+
 ## Tools 0.5.1 (December 2026)
 
 The first version on PyPI, as `tenet-spec`. The spec is still 0.5, and the rules, the file format and every tool's findings are the same as in 0.5.

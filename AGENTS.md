@@ -35,6 +35,7 @@ installed. In a copy of the repository, `python -m tenet` works in its place.
    has a passing test. Report any test that serves no requirement, since it is
    behavior nobody asked for or a missing requirement.
 
-Every tool uses fixed rules and no AI model. If a tool and your own reading of
-a requirement disagree, the tool's finding stands until the owner says
-otherwise.
+Every tool uses fixed rules and no AI model, except that `tenet builder check`
+calls the model that it tests. Run that one only when you are asked to: it takes
+long and can cost money. If a tool and your own reading of a requirement
+disagree, the tool's finding stands until the owner says otherwise.
