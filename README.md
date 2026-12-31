@@ -106,7 +106,7 @@ It has limits worth knowing. The reconciler finds clashes between requirements t
 - **It doesn't need a solver.** Guards are true or false, with no conditions on numbers, so the tools run on standard Python alone and give the same example step every time.
 - **It doesn't write the product's code.** The compiler stops at tests, steps to fill in, and a trace.
 
-An AI model can still work *around* the tools: drafting a set, proposing answers, writing the code. What it writes then goes through the same fixed rules as anyone else's. A feature that would put a model's judgment, or a fuzzy match, inside the tools doesn't fit, however useful it is; it belongs in a separate tool that writes `.tenet` files.
+An AI model can still work *around* the tools: drafting a set, proposing answers, writing the code. What it writes then goes through the same fixed rules as anyone else's. A feature that would put a model's judgment, or a fuzzy match, inside the tools doesn't fit, however useful it is; it belongs in a separate tool that writes `.tenet` files. `tenet builder check` calls a model only to test it, and fixed rules do the scoring.
 
 ## What's here
 
@@ -117,6 +117,7 @@ An AI model can still work *around* the tools: drafting a set, proposing answers
 | `compiler/` | `reqcompile.py` | Turns a checked set into acceptance tests, with steps for a person or an agent to write, a Given/When/Then feature file, and a trace table |
 | `tools/` | `trace_check.py` | Traces requirement IDs to tests in both directions. With `--strict` it fails a build when a requirement has no test or a test fails |
 | | `owner_check.py` | Fails a build when a commit answers, settles, hides or silences something that is the requirement owner's to decide, with no word that the owner approved it. Git hook and GitHub Actions templates are in [`tools/`](https://github.com/peterajemba/tenet/blob/main/tools/README.md) |
+| | `builder_check.py` | Tests how reliably a model builds what settled sets say, with the [Tenet Builder Suite](https://github.com/peterajemba/tenet-builder-suite), a separate project. See [Check your builder](https://github.com/peterajemba/tenet#check-your-builder) |
 | `examples/` | `billing/`, `seeded_bugs/` | A realistic, messy case: two teams' notes on subscription billing, settled into one set. And 33 bugs planted in that set, with what the tools catch and what they miss on purpose |
 | `designer/` | `render.py` | A standalone prototype by Steven Lai, apart from the language and its tools: it turns facts and guesses about a system, and a team's rules, into design decisions that can be traced, and draws them as an interactive graph. It isn't part of the `tenet` command, and it needs PyYAML. See [`designer/`](https://github.com/peterajemba/tenet/blob/main/designer/README.md) |
 
@@ -186,7 +187,7 @@ The compiled tests fail until someone writes their steps. That's the right start
 
 ### The `.tenet/` folder
 
-`.tenet/` is for what Tenet makes, as `build/` or `bin/` is for other tools. A merged set, a compiled build or a report can go there, and all of it can be made again. The tools write only where `--out` says, so the name is a habit and not a rule, and whether git tracks the folder is your choice.
+`.tenet/` is for what Tenet makes, as `build/` or `bin/` is for other tools. A merged set, a compiled build or a report can go there, and all of it can be made again. The tools write only where `--out` says, except that `tenet builder check` keeps its runs in `.tenet/builder/` when you don't say. The name is a habit and not a rule, and whether git tracks the folder is your choice.
 
 Two things to know:
 
@@ -202,8 +203,25 @@ Two things to know:
 | `tenet compile` | `compiler/reqcompile.py` | The set has an error, so nothing was compiled |
 | `tenet trace check` | `tools/trace_check.py --strict` | A requirement has no test, a test names an unknown requirement, or, with `--run`, a test fails |
 | `tenet owner check` | `tools/owner_check.py` | A commit decides something for the requirements' owner |
+| `tenet builder check` | `tools/builder_check.py` | The model's correctness is below a limit you give |
 
 `tenet help COMMAND` shows the options. The scripts still run by themselves, with the same options and output, so nothing that calls them has to change. Each folder has its own README.
+
+### Check your builder
+
+When a model writes code from a settled set, the set is the source code and the model plays the part of the compiler. A settled set leaves it nothing to choose, so a wrong build is the model's own error. `tenet builder check` shows how often that happens, before you trust the model with your own set:
+
+```bash
+tenet builder check ollama MODEL --suite path/to/tenet-builder-suite
+```
+
+It needs a copy of the [Tenet Builder Suite](https://github.com/peterajemba/tenet-builder-suite), which holds the test sets, the sandbox that runs the builds, and the scorer. The model builds each set ten times, and you get:
+
+- **Correctness:** the share of builds that are right in every situation.
+- **Conformance:** the share that do only what the set allows. For settled sets it equals correctness.
+- **Disagreement:** the share of pairs of builds of one set that differ somewhere.
+
+Each comes with a 95% interval, the suite's version and what was tested. A score is a rate for one model at one setting, not a certificate: whatever it is, test each build you use. [`tools/README.md`](https://github.com/peterajemba/tenet/blob/main/tools/README.md) has the options, the limit for a build pipeline, and what the check doesn't cover.
 
 ### For coding agents
 

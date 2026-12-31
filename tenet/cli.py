@@ -55,6 +55,8 @@ COMMANDS = (
             "fail when a requirement has no test (exit code 1)", 2),
     Command(("owner", "check"), "tools", "owner_check", "tools/owner_check.py",
             "fail when a commit decides something for the requirements' owner", 1),
+    Command(("builder", "check"), "tools", "builder_check", "tools/builder_check.py",
+            "test how reliably a model builds what settled sets say", 2),
 )
 
 TAKES_VALUE = {
@@ -63,6 +65,8 @@ TAKES_VALUE = {
     "compile": ("--out",),
     "trace check": (),
     "owner check": ("--answers", "--protect", "--message"),
+    "builder check": ("--suite", "--builds", "--sets", "--out", "--min-correctness", "--temperature", "--max-tokens",
+                      "--context", "--seed", "--limit-name", "--sets-dir"),
 }
 
 TRACE_NOTE = """
@@ -82,7 +86,8 @@ def overview():
     lines += [f"  {c.name:<{width}}  {c.summary}" for c in COMMANDS]
     lines += ["", "tenet help COMMAND shows a command's options, and tenet --version the version.",
               "", "Coding agents: run tenet agents before you touch a .tenet file.",
-              "", "Every command follows fixed rules. No AI model takes part."]
+              "", "Every command follows fixed rules. No AI model takes part, except the one that",
+              "builder check puts to the test."]
     return "\n".join(lines) + "\n"
 
 
